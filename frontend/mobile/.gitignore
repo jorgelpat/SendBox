@@ -1,25 +1,56 @@
-# Dependencias de JavaScript
-**/node_modules/
+# =====================================
+# SENDBOX - REACT NATIVE / EXPO
+# =====================================
 
-# Expo / React Native
-**/.expo/
-**/android/.gradle/
-**/ios/Pods/
-**/ios/build/
+# Dependencias
+node_modules/
 
-# Caché
-**/.cache/
-**/.metro-cache/
-**/coverage/
+# Expo
+.expo/
+.expo-shared/
+dist/
+web-build/
+expo-env.d.ts
 
-# Compilación
-**/dist/
-**/build/
+# Carpetas nativas generadas por Expo
+/ios/
+/android/
+
+# Archivos nativos y credenciales
+.kotlin/
+*.orig.*
+*.jks
+*.p8
+*.p12
+*.key
+*.mobileprovision
+*.pem
+
+# Metro
+.metro-health-check*
+.metro-cache/
+
+# Caché y compilación
+.cache/
+coverage/
+build/
+*.tsbuildinfo
 
 # Logs
-**/*.log
+*.log
+npm-debug.*
+yarn-debug.*
+yarn-error.*
 
 # Variables de entorno
-**/.env
-**/.env.*
-!**/.env.example
+.env
+.env.*
+!.env.example
+
+# Archivos del sistema
+.DS_Store
+Thumbs.db
+
+# Archivos de ejemplo y guías
+/example/
+mi_guia_paso_a_paso.md
