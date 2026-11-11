@@ -1,27 +1,49 @@
-# Dependencias
-node_modules/
+# =====================================
+# SENDBOX - GITIGNORE
+# =====================================
+
+# Notas de estudio y guías personales
+mi_guia_paso_a_paso.md
+comandos-git.md
+
+# Dependencias JavaScript
 **/node_modules/
 
-# Builds de React/Vite
-dist/
+# React / Vite
 **/dist/
-
-# Archivos de entorno
-.env
-.env.*
-!.env.example
-
-# Vite
-.vite/
+**/build/
 **/.vite/
 
-# Archivos del sistema
+# React Native / Expo
+**/.expo/
+**/.expo-shared/
+**/android/.gradle/
+**/ios/Pods/
+**/ios/build/
+expo-env.d.ts
+
+# Archivos de ejemplo
+/frontend/mobile/example/
+
+# Caché y cobertura
+**/.cache/
+**/.metro-cache/
+**/coverage/
+
+# Variables de entorno
+**/.env
+**/.env.*
+!**/.env.example
+
+# Logs
+**/*.log
+
+# Python / FastAPI
+**/.venv/
+**/__pycache__/
+**/*.pyc
+**/.pytest_cache/
+
+# Archivos del sistema operativo
 .DS_Store
 Thumbs.db
-
-mobile
-
-# guias
-comandos-git.md
-mi_guia_paso_a_paso.md
-

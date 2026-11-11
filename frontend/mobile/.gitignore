@@ -1,0 +1,56 @@
+# =====================================
+# SENDBOX - REACT NATIVE / EXPO
+# =====================================
+
+# Dependencias
+node_modules/
+
+# Expo
+.expo/
+.expo-shared/
+dist/
+web-build/
+expo-env.d.ts
+
+# Carpetas nativas generadas por Expo
+/ios/
+/android/
+
+# Archivos nativos y credenciales
+.kotlin/
+*.orig.*
+*.jks
+*.p8
+*.p12
+*.key
+*.mobileprovision
+*.pem
+
+# Metro
+.metro-health-check*
+.metro-cache/
+
+# Caché y compilación
+.cache/
+coverage/
+build/
+*.tsbuildinfo
+
+# Logs
+*.log
+npm-debug.*
+yarn-debug.*
+yarn-error.*
+
+# Variables de entorno
+.env
+.env.*
+!.env.example
+
+# Archivos del sistema
+.DS_Store
+Thumbs.db
+
+# Archivos de ejemplo y guías
+/example/
+mi_guia_paso_a_paso.md
