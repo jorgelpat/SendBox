@@ -1,5 +1,7 @@
 from fastapi import FastAPI
 
+from app.routers.users import router as users_router
+
 app = FastAPI(
     title="SendBox API",
     description="API para la gestión de domicilios de SendBox",
@@ -7,6 +9,8 @@ app = FastAPI(
 )
 
 # app = FastAPI()
+
+app.include_router(users_router)
 
 @app.get("/")
 def root():
