@@ -12,7 +12,7 @@ class UserProfileCreate(BaseModel):
         max_length=30
     )
 
-    telfono: str | None = None
+    telefono: str | None = None
     correo: str | None = None
 
 
