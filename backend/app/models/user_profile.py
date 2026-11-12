@@ -1,6 +1,6 @@
 from datetime import datetime
 
-from sqlalchemy import BigInteger, DateTime, String, text
+from sqlalchemy import BigInteger, DateTime, String, Identity, text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database import Base
@@ -13,8 +13,10 @@ if TYPE_CHECKING:
 class UserProfile(Base):
     __tablename__ = "user_profiles"
 
+    # Identity(always=True) indica que postgre genera el identificador automáticamente
     id: Mapped[int] = mapped_column(
         BigInteger,
+        Identity(always=True),
         primary_key=True
     )
 
