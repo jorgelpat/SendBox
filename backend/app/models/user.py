@@ -7,8 +7,11 @@ from app.database import Base
 
 from typing import TYPE_CHECKING
 
+
+
 if TYPE_CHECKING:
     from models.user_profile import UserProfile
+    from app.models.role import Role
 
 class User(Base):
     __tablename__ = "users"
@@ -66,6 +69,13 @@ class User(Base):
         "UserProfile",
         back_populates="user",
         uselist=False
+    )
+
+    roles: Mapped[list["Role"]] = relationship(
+        "Role",
+        # con secondary="user_roles" le indicamos a SQLAlchemy que debe usar la tabla intermedia user_roles para establecer la relación
+        secondary="user_roles",
+        back_populates="users"
     )
 
 
