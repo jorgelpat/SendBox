@@ -1,4 +1,5 @@
 from pydantic import BaseModel, ConfigDict, Field
+from typing import Literal
 
 from app.schemas.user_profile import (
     UserProfileCreate, 
@@ -17,6 +18,8 @@ class UserResponse(BaseModel):
 
 class UserCreate(BaseModel):
     profile: UserProfileCreate
+    # Pydantic rechazará cualquier rol que no corresponda a los definidos en Literal
+    role: Literal["ADMIN", "OPERADOR", "MENSAJERO"]
 
 
 class UserDetailResponse(UserResponse):

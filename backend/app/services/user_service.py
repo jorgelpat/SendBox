@@ -2,12 +2,15 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.security import generate_temporary_password, hash_password
-from app.models import User, UserProfile
+from app.models import User, UserProfile, Role, UserRole
 from app.schemas.user import UserCreate
 
 
 
 class DocumentoDuplicadoError(Exception):
+    pass
+
+class RolNoEncontradoError(Exception):
     pass
 
 
@@ -21,6 +24,17 @@ def create_user(db: Session, data: UserCreate) -> tuple[User, str]:
     if db.scalar(consulta) is not None:
         raise DocumentoDuplicadoError(
             "El número de documento ya está registrado"
+        )
+
+    # Buscar el rol solicitado
+    consulta_rol = select(Role).where(
+        Role.name == data.role
+    )
+    role = db.scalar(consulta_rol)
+
+    if role is None:
+        raise RolNoEncontradoError(
+            f"El rol {data.role} no está registrado"
         )
 
     # Generar contraseña temporal segura
@@ -45,6 +59,15 @@ def create_user(db: Session, data: UserCreate) -> tuple[User, str]:
     )
 
     db.add(user)
+    db.flush()
+
+    # Asociar usuario con rol
+    user_role = UserRole(
+        user_id=user.id,
+        role_id=role.id
+    )
+
+    db.add(user_role)
     db.flush()
 
     return user, temporary_password
