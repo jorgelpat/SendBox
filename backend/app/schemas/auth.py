@@ -5,4 +5,9 @@ class LoginRequest(BaseModel):
     numero_documento: str = Field(min_length=1)
     password: str = Field(min_length=1)
 
+class LoginResponse(BaseModel):
+    acces_token: str
+    token_type: str = "bearer"
+    must_change_password: bool
+
 
