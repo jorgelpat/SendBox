@@ -1,0 +1,180 @@
+from datetime import datetime, timedelta, timezone
+
+import jwt
+from fastapi.testclient import TestClient
+from sqlalchemy import select
+
+from app.main import app
+from app.database import SessionLocal
+from app.dependencies import get_db
+from app.models import Role
+from app.schemas.user import UserCreate
+from app.services.user_service import create_user
+from app.core.jwt import SECRET_KEY, ALGORITHM, create_access_token
+
+
+def probar_rutas_protegidas():
+
+    with SessionLocal() as db:
+
+        def override_get_db():
+            yield db
+
+        app.dependency_overrides[get_db] = override_get_db
+
+        try:
+            # Obtener un rol existente
+            role = db.scalar(select(Role).limit(1))
+
+            assert role is not None, ("No hay roles registrados")
+
+            # Crear usuario temporal
+            datos = UserCreate.model_validate({
+                "profile": {
+                    "nombre": "Usuario prueba jwt",
+                    "numero_documento": "99999999",
+                    "telefono": None,
+                    "correo": None
+                },
+                "role": role.name
+            })
+
+            user, temporary_password = create_user(db, datos)
+
+            with TestClient(app) as client:
+
+                # solicitud sin token
+                response = client.get("/auth/me")
+
+                assert response.status_code == 401
+                print("OK: solicitud sin token rechazada")
+
+
+                # iniciar sesión
+                response = client.post(
+                    "/auth/login",
+                    json={
+                        "numero_documento": "99999999",
+                        "password": temporary_password
+                    }
+                )
+
+                assert response.status_code == 200, response.text
+
+                token = response.json()["access_token"]
+
+                headers = { "Authorization": f"Bearer {token}" }
+
+
+                # token válido
+                response = client.get(
+                    "auth/me",
+                    headers=headers
+                )
+
+                assert response.status_code == 200, response.text
+                assert response.json()["id"] == user.id
+
+                print("OK: token válido aceptado")
+
+
+                # Token alterado
+                token_alterado = token[:-1] + (
+                    "A" if token[-1] != "A" else "B"
+                )
+
+                response = client.get(
+                    "/auth/me",
+                    headers={"Authorization": f"Bearer {token_alterado}"}
+                )
+
+                assert response.status_code == 401
+                print("OK: token alterado rechazado")
+
+
+                # Token expirado
+                ahora = datetime.now(timezone.utc)
+
+                token_expirado = jwt.encode(
+                    {
+                        "sub": str(user.id),
+                        "type": "access",
+                        "iat": ahora - timedelta(hours=2),
+                        "exp": ahora - timedelta(hours=1)
+                    },
+                    SECRET_KEY,
+                    algorithm=ALGORITHM
+                )
+
+                response = client.get(
+                    "/auth/me",
+                    headers={"Authorization": f"Bearer {token_expirado}"}
+                )
+
+                assert response.status_code == 401
+                print("OK: token expirado rechazado")
+
+
+                # usuario desactivado
+                user.active = False
+                db.flush()
+
+                response = client.get(
+                    "/auth/me",
+                    headers=headers
+                )
+
+                assert response.status_code == 401
+                print("OK: usuario desactivado rechazado")
+
+                user.active = True
+                db.flush()
+
+
+                # usuario inexistente
+                token_inexistente = create_access_token(999999999999999)
+
+                response = client.get(
+                    "/auth/me",
+                    headers={"Authorization": f"Bearer {token_inexistente}"}
+                )
+
+                assert response.status_code == 401
+                print("OK: usuario inexistente rechazado")
+
+                # token con tipo incorrecto
+                token_tipo_incorrecto = jwt.encode(
+                    {
+                        "sub": str(user.id),
+                        "type": "refresh",
+                        "iat": ahora,
+                        "exp": ahora + timedelta(minutes=30)
+                    },
+                    SECRET_KEY,
+                    algorithm=ALGORITHM
+                )
+
+                response = client.get(
+                    "/auth/me",
+                    headers={"Authorization": f"Bearer {token_tipo_incorrecto}"}
+                )
+
+                assert response.status_code == 401
+                print("OK: tipo de token incorrecto rechazado")
+
+            print(
+                "Todas las pruebas de rutas protegidas "
+                "finalizaron correctamente."
+            )
+
+        finally:
+            app.dependency_overrides.pop(get_db, None)
+            db.rollback()
+            print("ROLLBACK ejecutado.")
+
+
+if __name__ == "__main__":
+    probar_rutas_protegidas()
+
+
+
