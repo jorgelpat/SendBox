@@ -34,7 +34,7 @@ def login(data:LoginRequest, db:Session=Depends(get_db)):
     token = create_access_token(user.id)
 
     return LoginResponse(
-        acces_token=token,
+        access_token=token,
         must_change_password=user.must_change_password
     )
 
