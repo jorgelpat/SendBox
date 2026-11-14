@@ -1,4 +1,3 @@
-
 import os
 from datetime import datetime, timedelta, timezone
 
@@ -34,3 +33,34 @@ def create_access_token(user_id: int) -> str:
         SECRET_KEY,
         algorithm=ALGORITHM
     )
+
+
+def decode_access_token(token: str) -> int:
+    try:
+        payload = jwt.decode(
+            token,
+            SECRET_KEY,
+            algorithms=[ALGORITHM],
+            options={
+                "require": ["sub", "exp", "iat", "type"]
+            }
+        )
+
+        if payload.get("type") != "access":
+            raise ValueError("Tipo de token inválido")
+
+        user_id = payload.get("sub")
+
+        if (
+            not isinstance(user_id, str)
+            or not user_id.isdecimal()
+            or int(user_id) <= 0
+        ):
+            raise ValueError("Identificador inválido")
+
+        return int(user_id)
+
+    except (jwt.InvalidTokenError, ValueError) as exc:
+        raise ValueError(
+            "Token inválido o expirado"
+        ) from exc

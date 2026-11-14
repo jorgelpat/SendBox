@@ -1,6 +1,12 @@
 from collections.abc import Iterator
+
+from fastapi import Depends, HTTPException, status
+from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from sqlalchemy.orm import Session
+
 from app.database import SessionLocal
+from app.core.jwt import decode_access_token
+from app.models import User
 
 
 # Esto abre una sesión de base de datos y la cierra cuando termina
@@ -8,5 +14,43 @@ def get_db() -> Iterator[Session]:
     with SessionLocal() as db:
         yield db
 
+bearer_scheme = HTTPBearer(auto_error=False)
 
+
+def get_current_user(
+    credentials: HTTPAuthorizationCredentials | None = Depends(
+        bearer_scheme
+    ),
+    db: Session = Depends(get_db)
+) -> User:
+
+    error_authentication = HTTPException(
+        status_code=status.HTTP_401_UNAUTHORIZED,
+        detail="No se pudo validar la autenticación",
+        headers={"WWW-Authenticate": "Bearer"}
+    )
+
+    # Verificar que se envió un Bearer token
+    if credentials is None:
+        raise error_authentication
+
+    # Validar el JWT y obtener el ID
+    try:
+        user_id = decode_access_token(
+            credentials.credentials
+        )
+    except ValueError:
+        raise error_authentication
+
+    # Buscar el usuario en PostgreSQL
+    user = db.get(User, user_id)
+
+    if user is None:
+        raise error_authentication
+
+    # Comprobar que siga activo
+    if not user.active:
+        raise error_authentication
+
+    return user
 
