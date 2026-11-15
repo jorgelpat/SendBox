@@ -5,11 +5,13 @@ from app.dependencies import get_db, get_current_user
 from app.models import User
 from app.core.jwt import create_access_token
 from app.schemas.user import UserDetailResponse
-from app.schemas.auth import LoginRequest, LoginResponse
+from app.schemas.auth import LoginRequest, LoginResponse, ChangePasswordRequest
 from app.services.auth_service import (
     authenticate_user,
+    change_password,
     CredencialesInvalidasError,
     UsuarioInactivoError,
+    PasswordReutilizadaError
 )
 
 
@@ -46,3 +48,37 @@ def login(data:LoginRequest, db:Session=Depends(get_db)):
 def get_my_profile(current_user: User = Depends(get_current_user)):
     return current_user
 
+
+@router.post("/change-password")
+def change_my_password(
+    data: ChangePasswordRequest,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    try:
+        change_password(
+            db,
+            current_user,
+            data.current_password,
+            data.new_password
+        )
+
+        db.commit()
+
+    except CredencialesInvalidasError:
+        db.rollback()
+
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="La contraseña actual es incorrecta"
+        )
+
+    except PasswordReutilizadaError:
+        db.rollback()
+
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="La contraseña nueva debe ser diferente"
+        )
+
+    return { "message": "Contraseña actualizada correctamente" }
