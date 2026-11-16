@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
-from app.dependencies import get_db, get_current_user
+from app.dependencies import get_db, get_current_user, require_password_changed
 from app.models import User
 from app.core.jwt import create_access_token
 from app.schemas.user import UserDetailResponse
@@ -82,3 +82,13 @@ def change_my_password(
         )
 
     return { "message": "Contraseña actualizada correctamente" }
+
+
+@router.get("/test-protected")
+def test_protected(
+    current_user: User = Depends(require_password_changed)
+):
+    return {
+        "message": "Acceso autorizado.",
+        "user_id": current_user.id
+    }
