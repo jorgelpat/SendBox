@@ -1,0 +1,233 @@
+
+from fastapi.testclient import TestClient
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.main import app
+from app.database import engine
+from app.dependencies import get_db
+from app.models import Role
+from app.schemas.user import UserCreate
+from app.services.user_service import create_user
+
+
+def probar_roles():
+
+    with engine.connect() as connection:
+
+        transaction = connection.begin()
+
+        db = Session(
+            bind=connection,
+            join_transaction_mode="create_savepoint",
+            expire_on_commit=False
+        )
+
+        def override_get_db():
+            yield db
+
+        app.dependency_overrides[get_db] = override_get_db
+
+        try:
+            roles = ["ADMIN", "OPERADOR", "MENSAJERO"]
+
+            # Comprobar que los tres roles existen
+            for nombre_rol in roles:
+                role = db.scalar(
+                    select(Role).where(
+                        Role.name == nombre_rol
+                    )
+                )
+
+                assert role is not None, (
+                    f"No existe el rol {nombre_rol}"
+                )
+
+            # Crear un usuario temporal por rol
+            usuarios = {}
+
+            for indice, nombre_rol in enumerate(roles):
+
+                documento = f"9999900{indice}"
+
+                datos = UserCreate.model_validate({
+                    "profile": {
+                        "nombre": f"Prueba {nombre_rol}",
+                        "numero_documento": documento,
+                        "telefono": None,
+                        "correo": None
+                    },
+                    "role": nombre_rol
+                })
+
+                user, password = create_user(
+                    db,
+                    datos
+                )
+
+                usuarios[nombre_rol] = {
+                    "user": user,
+                    "documento": documento,
+                    "password": password
+                }
+
+            # Confirmar los SAVEPOINT de creación
+            # sin confirmar la transacción externa
+            db.commit()
+
+            with TestClient(app) as client:
+
+                # 1. Verificar acceso sin JWT
+                response = client.get(
+                    "/auth/test-admin"
+                )
+
+                assert response.status_code == 401
+                print("OK: acceso sin JWT rechazado")
+
+                # 2. Verificar cambio obligatorio
+                admin = usuarios["ADMIN"]
+
+                response = client.post(
+                    "/auth/login",
+                    json={
+                        "numero_documento": admin["documento"],
+                        "password": admin["password"]
+                    }
+                )
+
+                assert response.status_code == 200, (
+                    response.text
+                )
+
+                token_admin = response.json()["access_token"]
+
+                response = client.get(
+                    "/auth/test-admin",
+                    headers={
+                        "Authorization": f"Bearer {token_admin}"
+                    }
+                )
+
+                assert response.status_code == 403, (
+                    response.text
+                )
+
+                print(
+                    "OK: contraseña temporal bloquea acceso"
+                )
+
+                # 3. Cambiar contraseña de los tres usuarios
+                for nombre_rol in roles:
+
+                    datos_usuario = usuarios[nombre_rol]
+
+                    response = client.post(
+                        "/auth/login",
+                        json={
+                            "numero_documento": datos_usuario["documento"],
+                            "password": datos_usuario["password"]
+                        }
+                    )
+
+                    assert response.status_code == 200, (
+                        response.text
+                    )
+
+                    token = response.json()["access_token"]
+
+                    nueva_password = (
+                        f"ClaveSegura{nombre_rol}2026!"
+                    )
+
+                    response = client.post(
+                        "/auth/change-password",
+                        headers={
+                            "Authorization": f"Bearer {token}"
+                        },
+                        json={
+                            "current_password": datos_usuario["password"],
+                            "new_password": nueva_password
+                        }
+                    )
+
+                    assert response.status_code == 200, (
+                        response.text
+                    )
+
+                    datos_usuario["token"] = token
+
+                print(
+                    "OK: contraseñas actualizadas"
+                )
+
+                # 4. Matriz de permisos esperados
+                matriz_permisos = {
+                    "ADMIN": {
+                        "/auth/test-admin": 200,
+                        "/auth/test-operator": 200,
+                        "/auth/test-courier": 403
+                    },
+                    "OPERADOR": {
+                        "/auth/test-admin": 403,
+                        "/auth/test-operator": 200,
+                        "/auth/test-courier": 403
+                    },
+                    "MENSAJERO": {
+                        "/auth/test-admin": 403,
+                        "/auth/test-operator": 403,
+                        "/auth/test-courier": 200
+                    }
+                }
+
+                # 5. Ejecutar las nueve combinaciones
+                for nombre_rol, rutas in matriz_permisos.items():
+
+                    token = usuarios[nombre_rol]["token"]
+
+                    headers = {
+                        "Authorization": f"Bearer {token}"
+                    }
+
+                    for ruta, codigo_esperado in rutas.items():
+
+                        response = client.get(
+                            ruta,
+                            headers=headers
+                        )
+
+                        assert (
+                            response.status_code
+                            == codigo_esperado
+                        ), (
+                            f"Rol: {nombre_rol}, "
+                            f"Ruta: {ruta}, "
+                            f"Esperado: {codigo_esperado}, "
+                            f"Obtenido: {response.status_code}, "
+                            f"Respuesta: {response.text}"
+                        )
+
+                        print(
+                            f"OK: {nombre_rol} -> "
+                            f"{ruta} = {response.status_code}"
+                        )
+
+            print(
+                "Todas las pruebas de roles "
+                "finalizaron correctamente."
+            )
+
+        finally:
+            app.dependency_overrides.pop(get_db, None)
+            db.close()
+            transaction.rollback()
+
+            print("ROLLBACK externo ejecutado.")
+
+
+if __name__ == "__main__":
+    probar_roles()
+
+
+
+

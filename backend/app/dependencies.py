@@ -1,12 +1,14 @@
-from collections.abc import Iterator
+from collections.abc import Iterator, Callable
 
 from fastapi import Depends, HTTPException, status
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
+
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.database import SessionLocal
 from app.core.jwt import decode_access_token
-from app.models import User
+from app.models import User, Role, UserRole
 
 
 # Esto abre una sesión de base de datos y la cierra cuando termina
@@ -67,4 +69,38 @@ def require_password_changed(
         )
 
     return current_user
+
+
+def require_roles(*allowed_roles: str) -> Callable:
+
+    def check_roles(
+        current_user: User = Depends(
+            require_password_changed
+        ),
+        db: Session = Depends(get_db)
+    ) -> User:
+
+        # Consultar los roles asociados al usuario
+        consulta = select(Role.name).join(
+            UserRole,
+            UserRole.role_id == Role.id
+        ).where(UserRole.user_id == current_user.id)
+
+        user_roles = set(db.scalars(consulta).all())
+
+        # ADMIN hereda los permisos de OPERADOR
+        if "ADMIN" in user_roles:
+            user_roles.add("OPERADOR")
+
+        # Comprobar si tiene un rol autorizado
+        if not user_roles.intersection(allowed_roles):
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="No tiene permisos para realizar esta acción"
+            )
+
+        return current_user
+
+    return check_roles
+        
 

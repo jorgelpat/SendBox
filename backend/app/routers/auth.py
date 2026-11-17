@@ -1,7 +1,12 @@
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
-from app.dependencies import get_db, get_current_user, require_password_changed
+from app.dependencies import (
+    get_db, 
+    get_current_user, 
+    require_password_changed,
+    require_roles
+)
 from app.models import User
 from app.core.jwt import create_access_token
 from app.schemas.user import UserDetailResponse
@@ -90,5 +95,35 @@ def test_protected(
 ):
     return {
         "message": "Acceso autorizado.",
+        "user_id": current_user.id
+    }
+
+
+@router.get("/test-operator")
+def test_operator(
+    current_user: User = Depends(require_roles("OPERADOR"))
+):
+    return {
+        "message": "Acceso autorizado para operador.",
+        "user_id": current_user.id
+    }
+
+
+@router.get("/test-courier")
+def test_courier(
+    current_user: User = Depends(require_roles("MENSAJERO"))
+):
+    return {
+        "message": "Acceso autorizado para mensajero.",
+        "user_id": current_user.id
+    }
+
+
+@router.get("/test-admin")
+def test_admin(
+    current_user: User = Depends(require_roles("ADMIN"))
+):
+    return {
+        "message": "Acceso autorizado para administrador.",
         "user_id": current_user.id
     }
