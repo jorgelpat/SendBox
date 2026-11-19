@@ -212,6 +212,36 @@ def probar_roles():
                             f"{ruta} = {response.status_code}"
                         )
 
+                # Probar permisos del endpoint real /users/
+                permisos_users = {
+                    "ADMIN": 200,
+                    "OPERADOR": 200,
+                    "MENSAJERO": 403
+                }
+
+                for nombre_rol, codigo_esperado in permisos_users.items():
+
+                    token = usuarios[nombre_rol]["token"]
+
+                    response = client.get(
+                        "/users/",
+                        headers={
+                            "Authorization": f"Bearer {token}"
+                        }
+                    )
+
+                    assert response.status_code == codigo_esperado, (
+                        f"Rol: {nombre_rol}, "
+                        f"Esperado: {codigo_esperado}, "
+                        f"Obtenido: {response.status_code}, "
+                        f"Respuesta: {response.text}"
+                    )
+
+                    print(
+                        f"OK: {nombre_rol} -> /users/ "
+                        f"= {response.status_code}"
+                    )
+
             print(
                 "Todas las pruebas de roles "
                 "finalizaron correctamente."
