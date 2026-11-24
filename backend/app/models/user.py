@@ -78,4 +78,21 @@ class User(Base):
         back_populates="users"
     )
 
+    courier: Mapped["Courier | None"] = relationship(
+        back_populates="user",
+        uselist=False
+    )
+
+    created_shipments: Mapped[list["Shipment"]] = relationship(
+        back_populates="creator"
+    )
+
+    shipment_status_changes: Mapped[list["ShipmentStatusHistory"]] = relationship(
+        back_populates="changed_by_user"
+    )
+
+    created_assignments: Mapped[list["Assignment"]] = relationship(
+        back_populates="assigned_by_user"
+    )
+
 

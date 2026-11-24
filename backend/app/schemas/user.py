@@ -32,3 +32,7 @@ class UserDetailResponse(UserResponse):
     profile: UserProfileResponse | None = None
 
 
+class UserStatusUpdate(BaseModel):
+    active: bool
+
+

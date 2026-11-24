@@ -2,3 +2,8 @@ from .user import User
 from .user_profile import UserProfile
 from .role import Role
 from .user_role import UserRole
+from .courier import Courier
+from .client import Client
+from .shipment import Shipment
+from .shipment_status_history import ShipmentStatusHistory
+from .assignment import Assignment
