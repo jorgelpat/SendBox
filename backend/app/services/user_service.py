@@ -4,6 +4,7 @@ from sqlalchemy.orm import Session
 from app.core.security import generate_temporary_password, hash_password
 from app.models import User, UserProfile, Role, UserRole
 from app.schemas.user import UserCreate
+from app.schemas.user_profile import UserProfileUpdate
 
 
 
@@ -11,6 +12,12 @@ class DocumentoDuplicadoError(Exception):
     pass
 
 class RolNoEncontradoError(Exception):
+    pass
+
+class UsuarioNoEncontradoError(Exception):
+    pass
+
+class DatosInvalidosError(Exception):
     pass
 
 
@@ -72,5 +79,64 @@ def create_user(db: Session, data: UserCreate) -> tuple[User, str]:
 
     return user, temporary_password
 
+
+def update_user(
+    db: Session,
+    user_id: int,
+    data: UserProfileUpdate
+) -> User:
+
+    # Buscar el usuario
+    user = db.get(User, user_id)
+
+    if user is None:
+        raise UsuarioNoEncontradoError(
+            "El usuario no existe"
+        )
+
+    profile = user.profile
+
+    if profile is None:
+        raise UsuarioNoEncontradoError(
+            "El usuario no tiene un perfil asociado"
+        )
+
+    # Obtener únicamente los campos enviados
+    cambios = data.model_dump(exclude_unset=True)
+
+    # Validar campos obligatorios
+    for campo in ("nombre", "numero_documento"):
+
+        if campo in cambios:
+            valor = cambios[campo]
+
+            if valor is None or not valor.strip():
+                raise DatosInvalidosError(
+                    f"El campo {campo} no puede estar vacío"
+                )
+
+            cambios[campo] = valor.strip()
+
+    # Validar documento duplicado
+    if "numero_documento" in cambios:
+
+        consulta = select(UserProfile.id).where(
+            UserProfile.numero_documento
+            == cambios["numero_documento"],
+            UserProfile.id != profile.id
+        )
+
+        if db.scalar(consulta) is not None:
+            raise DocumentoDuplicadoError(
+                "El número de documento ya está registrado"
+            )
+
+    # Actualizar los campos del perfil
+    for campo, valor in cambios.items():
+        setattr(profile, campo, valor)
+
+    db.flush()
+
+    return user
 
 

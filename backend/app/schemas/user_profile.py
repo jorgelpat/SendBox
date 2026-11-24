@@ -26,3 +26,10 @@ class UserProfileResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
 
+class UserProfileUpdate(BaseModel):
+    nombre: str | None = None
+    numero_documento: str | None = None
+    telefono: str | None = None
+    correo: str | None = None
+
+

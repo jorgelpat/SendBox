@@ -6,7 +6,15 @@ from sqlalchemy.exc import IntegrityError
 from app.dependencies import get_db, require_roles
 from app.models import User
 from app.schemas.user import UserResponse, UserCreate, UserCreateResponse, UserDetailResponse
-from app.services.user_service import create_user, RolNoEncontradoError, DocumentoDuplicadoError
+from app.schemas.user_profile import UserProfileUpdate
+from app.services.user_service import (
+    create_user,
+    update_user,
+    DocumentoDuplicadoError,
+    RolNoEncontradoError,
+    UsuarioNoEncontradoError,
+    DatosInvalidosError
+)
 
 router = APIRouter(
     prefix="/users",
@@ -93,4 +101,53 @@ def obtener_usuario(
         )
 
     return user
+
+@router.patch("/{user_id}", response_model=UserDetailResponse)
+def actualizar_usuario(
+    user_id: int,
+    data: UserProfileUpdate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(
+        require_roles("ADMIN")
+    )
+):
+    try:
+        user = update_user(db, user_id, data)
+
+        db.commit()
+        db.refresh(user)
+
+        return user
+
+    except UsuarioNoEncontradoError as error:
+        db.rollback()
+
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=str(error)
+        )
+
+    except DatosInvalidosError as error:
+        db.rollback()
+
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=str(error)
+        )
+
+    except DocumentoDuplicadoError as error:
+        db.rollback()
+
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=str(error)
+        )
+
+    except IntegrityError:
+        db.rollback()
+
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Los datos proporcionados incumplen una restricción de integridad"
+        )
 
