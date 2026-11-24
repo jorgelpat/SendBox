@@ -5,7 +5,7 @@ from sqlalchemy.exc import IntegrityError
 
 from app.dependencies import get_db, require_roles
 from app.models import User
-from app.schemas.user import UserResponse, UserCreate, UserCreateResponse
+from app.schemas.user import UserResponse, UserCreate, UserCreateResponse, UserDetailResponse
 from app.services.user_service import create_user, RolNoEncontradoError, DocumentoDuplicadoError
 
 router = APIRouter(
@@ -74,3 +74,23 @@ def crear_usuario(
             status_code=status.HTTP_409_CONFLICT,
             detail="Ya existe un usuario con los datos proporcionados."
         )
+
+
+@router.get("/{user_id}", response_model=UserDetailResponse)
+def obtener_usuario(
+    user_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(
+        require_roles("ADMIN", "OPERADOR")
+    )
+):
+    user = db.get(User, user_id)
+
+    if user is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="El usuario no existe."
+        )
+
+    return user
+
