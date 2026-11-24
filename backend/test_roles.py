@@ -242,6 +242,73 @@ def probar_roles():
                         f"= {response.status_code}"
                     )
 
+
+
+                # --------Pruebas de consulta individual de usuarios--------
+
+                usuario_id = usuarios["MENSAJERO"]["user"].id
+
+                # 1. Consulta sin autenticación
+                response = client.get(f"/users/{usuario_id}")
+
+                assert response.status_code == 401, response.text
+                print("OK: consulta individual sin JWT rechazada")
+
+                # 2. Validar permisos por rol
+                permisos_detalle = {
+                    "ADMIN": 200,
+                    "OPERADOR": 200,
+                    "MENSAJERO": 403
+                }
+
+                for nombre_rol, codigo_esperado in permisos_detalle.items():
+                    token = usuarios[nombre_rol]["token"]
+
+                    response = client.get(
+                        f"/users/{usuario_id}",
+                        headers={"Authorization": f"Bearer {token}"}
+                    )
+
+                    assert response.status_code == codigo_esperado, (
+                        f"Rol: {nombre_rol}, "
+                        f"Esperado: {codigo_esperado}, "
+                        f"Obtenido: {response.status_code}, "
+                        f"Respuesta: {response.text}"
+                    )
+
+                    if codigo_esperado == 200:
+                        resultado = response.json()
+
+                        assert resultado["id"] == usuario_id
+                        assert "password_hash" not in resultado
+
+                    print(
+                        f"OK: {nombre_rol} -> consulta individual "
+                        f"= {response.status_code}"
+                    )
+
+                # 3. Usuario inexistente
+                token_admin = usuarios["ADMIN"]["token"]
+
+                response = client.get(
+                    "/users/-1",
+                    headers={"Authorization": f"Bearer {token_admin}"}
+                )
+
+                assert response.status_code == 404, response.text
+                print("OK: usuario inexistente devuelve 404")
+
+                # 4. ID inválido
+                response = client.get(
+                    "/users/abc",
+                    headers={"Authorization": f"Bearer {token_admin}"}
+                )
+
+                assert response.status_code == 422, response.text
+                print("OK: ID inválido devuelve 422")
+
+
+
             print(
                 "Todas las pruebas de roles "
                 "finalizaron correctamente."
