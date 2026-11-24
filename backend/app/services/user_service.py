@@ -2,9 +2,10 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.security import generate_temporary_password, hash_password
-from app.models import User, UserProfile, Role, UserRole
+from app.models import User, UserProfile, Role, UserRole, Courier
 from app.schemas.user import UserCreate
 from app.schemas.user_profile import UserProfileUpdate
+from app.services.assignment_service import count_active_shipments
 
 
 
@@ -18,6 +19,12 @@ class UsuarioNoEncontradoError(Exception):
     pass
 
 class DatosInvalidosError(Exception):
+    pass
+
+class AutodesactivacionError(Exception):
+    pass
+
+class DomiciliosActivosError(Exception):
     pass
 
 
@@ -139,4 +146,62 @@ def update_user(
 
     return user
 
+
+def update_user_status(
+    db: Session,
+    user_id: int,
+    active: bool,
+    current_user_id: int
+) -> User:
+
+    consulta = (
+        select(User)
+        .where(User.id == user_id)
+        .with_for_update()
+    )
+
+    user = db.scalar(consulta)
+
+    if user is None:
+        raise UsuarioNoEncontradoError(
+            "El usuario no existe"
+        )
+
+    if not active:
+
+        if user.id == current_user_id:
+            raise AutodesactivacionError(
+                "No puede desactivar su propia cuenta"
+            )
+
+        consulta_courier = (
+            select(Courier)
+            .where(Courier.user_id == user.id)
+            .with_for_update()
+        )
+
+        courier = db.scalar(consulta_courier)
+
+        if courier is not None:
+
+            domicilios_activos = count_active_shipments(
+                db,
+                courier.id
+            )
+
+            if domicilios_activos > 0:
+                raise DomiciliosActivosError(
+                    f"El mensajero tiene {domicilios_activos} "
+                    "domicilio(s) activo(s). Debe inhabilitarlo "
+                    "operativamente y finalizar o reasignar "
+                    "sus servicios pendientes."
+                )
+
+            courier.active = False
+
+    user.active = active
+
+    db.flush()
+
+    return user
 

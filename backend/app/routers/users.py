@@ -5,15 +5,18 @@ from sqlalchemy.exc import IntegrityError
 
 from app.dependencies import get_db, require_roles
 from app.models import User
-from app.schemas.user import UserResponse, UserCreate, UserCreateResponse, UserDetailResponse
+from app.schemas.user import UserResponse, UserCreate, UserCreateResponse, UserDetailResponse, UserStatusUpdate
 from app.schemas.user_profile import UserProfileUpdate
 from app.services.user_service import (
     create_user,
-    update_user,
+    update_user,    
+    update_user_status,
     DocumentoDuplicadoError,
     RolNoEncontradoError,
     UsuarioNoEncontradoError,
-    DatosInvalidosError
+    DatosInvalidosError,
+    AutodesactivacionError,
+    DomiciliosActivosError
 )
 
 router = APIRouter(
@@ -149,5 +152,53 @@ def actualizar_usuario(
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
             detail="Los datos proporcionados incumplen una restricción de integridad"
+        )
+
+
+@router.patch(
+    "/{user_id}/status",
+    response_model=UserDetailResponse
+)
+def actualizar_estado_usuario(
+    user_id: int,
+    data: UserStatusUpdate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_roles("ADMIN"))
+):
+    try:
+        user = update_user_status(
+            db=db,
+            user_id=user_id,
+            active=data.active,
+            current_user_id=current_user.id
+        )
+
+        db.commit()
+        db.refresh(user)
+
+        return user
+
+    except UsuarioNoEncontradoError as error:
+        db.rollback()
+
+        raise HTTPException(
+            status_code=404,
+            detail=str(error)
+        )
+
+    except AutodesactivacionError as error:
+        db.rollback()
+
+        raise HTTPException(
+            status_code=409,
+            detail=str(error)
+        )
+
+    except DomiciliosActivosError as error:
+        db.rollback()
+
+        raise HTTPException(
+            status_code=409,
+            detail=str(error)
         )
 
