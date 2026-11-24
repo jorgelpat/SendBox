@@ -22,6 +22,11 @@ class UserCreate(BaseModel):
     role: Literal["ADMIN", "OPERADOR", "MENSAJERO"]
 
 
+class UserCreateResponse(BaseModel):
+    user: UserResponse
+    temporary_password: str
+
+
 class UserDetailResponse(UserResponse):
     must_change_password: bool
     profile: UserProfileResponse | None = None

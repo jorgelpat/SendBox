@@ -1,10 +1,12 @@
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
+from sqlalchemy.exc import IntegrityError
 
 from app.dependencies import get_db, require_roles
 from app.models import User
-from app.schemas.user import UserResponse
+from app.schemas.user import UserResponse, UserCreate, UserCreateResponse
+from app.services.user_service import create_user, RolNoEncontradoError, DocumentoDuplicadoError
 
 router = APIRouter(
     prefix="/users",
@@ -24,3 +26,51 @@ def listar_usuarios(
     usuarios = db.scalars(consulta).all()
 
     return usuarios
+
+
+@router.post("/", response_model=UserCreateResponse, status_code=status.HTTP_201_CREATED)
+def crear_usuario(
+    data: UserCreate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(
+        require_roles("ADMIN")
+    )
+):
+    try:
+        # Crear usuario, perfil y asociacion con el rol
+        user, temporary_password = create_user(db, data)
+
+        # Confirmar los cambios en PostgreSQL
+        db.commit()
+
+        # Actualizar los datos del objeto ORM
+        db.refresh(user)
+
+        return UserCreateResponse(
+            user=UserResponse.model_validate(user),
+            temporary_password=temporary_password
+        )
+
+    except DocumentoDuplicadoError:
+        db.rollback()
+
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="El número de documento ya está registrado"
+        )
+
+    except RolNoEncontradoError:
+        db.rollback()
+
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="El rol indicado no existe."
+        )
+
+    except IntegrityError:
+        db.rollback()
+
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Ya existe un usuario con los datos proporcionados."
+        )
