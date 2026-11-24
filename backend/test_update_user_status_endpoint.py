@@ -402,7 +402,237 @@ with engine.connect() as connection:
             print("OK - Mensajero reactivado")
             print("OK - Estado operativo permanece inhabilitado")
 
-            print("\nTODAS LAS PRUEBAS DE ESTA FASE SUPERADAS")
+            # 14. CREAR SEGUNDO DOMICILIO
+            shipment_2 = Shipment(
+                client_id=cliente.id,
+                origen_nombre="Remitente de prueba 2",
+                origen_direccion="Calle 20 # 30-40",
+                destino_nombre="Destinatario de prueba 2",
+                destino_direccion="Calle 60 # 70-80",
+                created_by=operador.id
+            )
+
+            db.add(shipment_2)
+            db.flush()
+
+            db.add(
+                ShipmentStatusHistory(
+                    shipment_id=shipment_2.id,
+                    status="CREADO",
+                    changed_by=operador.id
+                )
+            )
+
+            # Habilitar operativamente al mensajero.
+
+            courier.active = True
+
+            db.add(
+                Assignment(
+                    shipment_id=shipment_2.id,
+                    courier_id=courier.id,
+                    assigned_by=operador.id
+                )
+            )
+
+            db.add(
+                ShipmentStatusHistory(
+                    shipment_id=shipment_2.id,
+                    status="ASIGNADO",
+                    changed_by=operador.id
+                )
+            )
+
+            db.commit()
+
+            assert count_active_shipments(db, courier.id) == 1
+
+            # 15. INHABILITACIÓN OPERATIVA
+            courier.active = False
+
+            db.commit()
+
+            response = client.patch(
+                f"/users/{mensajero.id}/status",
+                headers=admin_headers,
+                json={"active": False}
+            )
+
+            assert response.status_code == 409, response.text
+
+            db.refresh(mensajero)
+            db.refresh(courier)
+
+            assert mensajero.active is True
+            assert courier.active is False
+
+            print(
+                "OK - Mensajero inhabilitado con "
+                "domicilios activos no puede desactivarse"
+            )
+
+            # Verificar que todavía puede acceder al sistema.
+
+            response = client.get(
+                "/auth/me",
+                headers=mensajero_headers
+            )
+
+            assert response.status_code == 200, response.text
+
+            print(
+                "OK - Mensajero inhabilitado conserva "
+                "el acceso al sistema"
+            )
+
+            # 16. CANCELAR DOMICILIO
+            db.add(
+                ShipmentStatusHistory(
+                    shipment_id=shipment_2.id,
+                    status="CANCELADO",
+                    changed_by=operador.id
+                )
+            )
+
+            db.commit()
+
+            assert count_active_shipments(db, courier.id) == 0
+
+            response = client.patch(
+                f"/users/{mensajero.id}/status",
+                headers=admin_headers,
+                json={"active": False}
+            )
+
+            assert response.status_code == 200, response.text
+
+            db.refresh(mensajero)
+            db.refresh(courier)
+
+            assert mensajero.active is False
+            assert courier.active is False
+
+            print("OK - Desactivación con domicilio CANCELADO")
+
+            # 17. REACTIVAR MENSAJERO
+            response = client.patch(
+                f"/users/{mensajero.id}/status",
+                headers=admin_headers,
+                json={"active": True}
+            )
+
+            assert response.status_code == 200, response.text
+
+            # 18. ASIGNACIÓN HISTÓRICA CERRADA
+            shipment_3 = Shipment(
+                client_id=cliente.id,
+                origen_nombre="Remitente de prueba 3",
+                origen_direccion="Calle 30 # 40-50",
+                destino_nombre="Destinatario de prueba 3",
+                destino_direccion="Calle 70 # 80-90",
+                created_by=operador.id
+            )
+
+            db.add(shipment_3)
+            db.flush()
+
+            db.add(
+                ShipmentStatusHistory(
+                    shipment_id=shipment_3.id,
+                    status="CREADO",
+                    changed_by=operador.id
+                )
+            )
+
+            db.flush()
+
+            courier.active = True
+
+            asignacion_historica = Assignment(
+                shipment_id=shipment_3.id,
+                courier_id=courier.id,
+                assigned_by=operador.id
+            )
+
+            db.add(asignacion_historica)
+
+            db.add(
+                ShipmentStatusHistory(
+                    shipment_id=shipment_3.id,
+                    status="ASIGNADO",
+                    changed_by=operador.id
+                )
+            )
+
+            db.flush()
+
+            assert count_active_shipments(db, courier.id) == 1
+
+            # Cerrar la asignación.
+
+            asignacion_historica.unassigned_at = (
+                asignacion_historica.assigned_at
+            )
+
+            db.commit()
+
+            assert count_active_shipments(db, courier.id) == 0
+
+            response = client.patch(
+                f"/users/{mensajero.id}/status",
+                headers=admin_headers,
+                json={"active": False}
+            )
+
+            assert response.status_code == 200, response.text
+
+            db.refresh(mensajero)
+            db.refresh(courier)
+
+            assert mensajero.active is False
+            assert courier.active is False
+
+            print("OK - Asignación histórica no impide desactivación")
+
+            # 19. MENSAJERO SIN DOMICILIOS
+            data = UserCreate(
+                profile={
+                    "nombre": "Mensajero sin domicilios",
+                    "numero_documento": "99996003",
+                    "correo": "99996003@example.com"
+                },
+                role="MENSAJERO"
+            )
+
+            nuevo_mensajero, _ = create_user(db, data)
+
+            nuevo_courier = Courier(
+                user_id=nuevo_mensajero.id,
+                active=True
+            )
+
+            db.add(nuevo_courier)
+            db.commit()
+
+            assert count_active_shipments(db, nuevo_courier.id) == 0
+
+            response = client.patch(
+                f"/users/{nuevo_mensajero.id}/status",
+                headers=admin_headers,
+                json={"active": False}
+            )
+
+            assert response.status_code == 200, response.text
+
+            db.refresh(nuevo_mensajero)
+            db.refresh(nuevo_courier)
+
+            assert nuevo_mensajero.active is False
+            assert nuevo_courier.active is False
+
+            print("OK - Mensajero sin domicilios desactivado")
+
+            print("\nTODAS LAS PRUEBAS SUPERADAS")
 
     finally:
 
