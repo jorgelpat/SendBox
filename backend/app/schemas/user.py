@@ -36,3 +36,8 @@ class UserStatusUpdate(BaseModel):
     active: bool
 
 
+class UserPasswordResetResponse(BaseModel):
+    user_id: int
+    temporary_password: str
+    must_change_password: bool
+

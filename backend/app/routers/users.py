@@ -11,6 +11,7 @@ from app.services.user_service import (
     create_user,
     update_user,    
     update_user_status,
+    CorreoDuplicadoError,
     DocumentoDuplicadoError,
     RolNoEncontradoError,
     UsuarioNoEncontradoError,
@@ -62,12 +63,12 @@ def crear_usuario(
             temporary_password=temporary_password
         )
 
-    except DocumentoDuplicadoError:
+    except (DocumentoDuplicadoError, CorreoDuplicadoError) as error:
         db.rollback()
 
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
-            detail="El número de documento ya está registrado"
+            detail=str(error)
         )
 
     except RolNoEncontradoError:
@@ -138,7 +139,7 @@ def actualizar_usuario(
             detail=str(error)
         )
 
-    except DocumentoDuplicadoError as error:
+    except (DocumentoDuplicadoError, CorreoDuplicadoError) as error:
         db.rollback()
 
         raise HTTPException(

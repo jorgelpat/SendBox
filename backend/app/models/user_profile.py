@@ -1,6 +1,15 @@
 from datetime import datetime
 
-from sqlalchemy import BigInteger, DateTime, String, Identity, text
+from sqlalchemy import (
+    text,
+    BigInteger, 
+    DateTime, 
+    String, 
+    Identity, 
+    Boolean, 
+    CheckConstraint, 
+    Index
+)
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database import Base
@@ -12,6 +21,18 @@ if TYPE_CHECKING:
 
 class UserProfile(Base):
     __tablename__ = "user_profiles"
+
+    __table_args__ = (
+        CheckConstraint(
+            "TRIM(correo) <> ''",
+            name="chk_user_profiles_correo"
+        ),
+        Index(
+            "uq_user_profiles_correo",
+            text("LOWER(TRIM(correo))"),
+            unique=True
+        ),
+    )
 
     # Identity(always=True) indica que postgre genera el identificador automáticamente
     id: Mapped[int] = mapped_column(
@@ -36,9 +57,15 @@ class UserProfile(Base):
         nullable=True
     )
 
-    correo: Mapped[str | None] = mapped_column(
+    correo: Mapped[str] = mapped_column(
         String,
-        nullable=True
+        nullable=False
+    )
+
+    email_verified: Mapped[bool] = mapped_column(
+        Boolean,
+        nullable=False,
+        server_default=text("false")
     )
 
     created_at: Mapped[datetime] = mapped_column(
@@ -54,8 +81,8 @@ class UserProfile(Base):
     )
 
     user: Mapped["User | None"] = relationship(
-    "User",
-    back_populates="profile",
-    uselist=False
-)
+        "User",
+        back_populates="profile",
+        uselist=False
+    )
 

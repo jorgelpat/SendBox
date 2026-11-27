@@ -55,7 +55,7 @@ def probar_roles():
                         "nombre": f"Prueba {nombre_rol}",
                         "numero_documento": documento,
                         "telefono": None,
-                        "correo": None
+                        "correo": f"{nombre_rol.lower()}@example.com"
                     },
                     "role": nombre_rol
                 })

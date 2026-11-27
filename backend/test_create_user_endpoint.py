@@ -48,7 +48,7 @@ def probar_creacion_usuarios():
                         "nombre": f"Prueba {nombre_rol}",
                         "numero_documento": documento,
                         "telefono": None,
-                        "correo": None
+                        "correo": f"{nombre_rol.lower()}@example.com"
                     },
                     "role": nombre_rol
                 })
@@ -74,7 +74,8 @@ def probar_creacion_usuarios():
                     json={
                         "profile": {
                             "nombre": "Sin autenticación",
-                            "numero_documento": "99998010"
+                            "numero_documento": "99998010",
+                            "correo": "sin_auth@example.com"
                         },
                         "role": "MENSAJERO"
                     }
@@ -110,7 +111,7 @@ def probar_creacion_usuarios():
                         "nombre": "Usuario Creado API",
                         "numero_documento": "99998020",
                         "telefono": None,
-                        "correo": None
+                        "correo": "nuevo_usuario@example.com"
                     },
                     "role": "MENSAJERO"
                 }
@@ -187,7 +188,13 @@ def probar_creacion_usuarios():
 
                 assert perfil_creado is not None
                 assert perfil_creado.user.must_change_password is True
+
+                assert perfil_creado.correo == "nuevo_usuario@example.com"
+                assert perfil_creado.email_verified is False
+
                 print("OK: perfil guardado en PostgreSQL")
+                print("OK: correo almacenado correctamente")
+                print("OK: correo inicialmente no verificado")
 
 
                 # Comprobar login del usuario
@@ -234,7 +241,8 @@ def probar_creacion_usuarios():
                                     "99998030"
                                     if nombre_rol == "OPERADOR"
                                     else "99998031"
-                                )
+                                ),
+                                "correo": f"intento_{nombre_rol.lower()}@example.com"
                             },
                             "role": "MENSAJERO"
                         }
@@ -253,7 +261,8 @@ def probar_creacion_usuarios():
                     json={
                         "profile": {
                             "nombre": "Rol inválido",
-                            "numero_documento": "99998040"
+                            "numero_documento": "99998040",
+                            "correo": "rol_invalido@example.com"
                         },
                         "role": "SUPERVISOR"
                     }
@@ -261,6 +270,149 @@ def probar_creacion_usuarios():
 
                 assert response.status_code == 422, response.text
                 print("OK: rol inválido rechazado")
+
+
+                # Correo obligatorio omitido
+                response = client.post(
+                    "/users/",
+                    headers={"Authorization": f"Bearer {token_admin}"},
+                    json={
+                        "profile": {
+                            "nombre": "Usuario sin correo",
+                            "numero_documento": "99998050"
+                        },
+                        "role": "MENSAJERO"
+                    }
+                )
+
+                assert response.status_code == 422, response.text
+                print("OK: correo omitido rechazado")
+
+
+                # Correos inválidos
+                correos_invalidos = [
+                    ("Correo NULL", None),
+                    ("Correo vacío", ""),
+                    ("Correo con espacios", "   "),
+                    ("Correo con formato inválido", "correo_invalido"),
+                    ("Correo demasiado largo", "a" * 250 + "@example.com")
+                ]
+
+                for indice, (descripcion, correo) in enumerate(correos_invalidos):
+                    response = client.post(
+                        "/users/",
+                        headers={
+                            "Authorization": f"Bearer {token_admin}"
+                        },
+                        json={
+                            "profile": {
+                                "nombre": "Usuario correo inválido",
+                                "numero_documento": f"9999810{indice}",
+                                "correo": correo
+                            },
+                            "role": "MENSAJERO"
+                        }
+                    )
+
+                    assert response.status_code == 422, response.text
+                    print(f"OK: {descripcion} rechazado")
+
+
+                # Correos duplicados
+                correos_duplicados = [
+                    "nuevo_usuario@example.com",
+                    "NUEVO_USUARIO@EXAMPLE.COM",
+                    "  nuevo_usuario@example.com  "
+                ]
+
+                for indice, correo in enumerate(correos_duplicados):
+                    response = client.post(
+                        "/users/",
+                        headers={
+                            "Authorization": f"Bearer {token_admin}"
+                        },
+                        json={
+                            "profile": {
+                                "nombre": "Usuario correo duplicado",
+                                "numero_documento": f"9999820{indice}",
+                                "correo": correo
+                            },
+                            "role": "MENSAJERO"
+                        }
+                    )
+
+                    assert response.status_code == 409, response.text
+
+                    assert response.json()["detail"] == (
+                        "El correo electrónico ya está registrado"
+                    )
+
+                    print(f"OK: correo duplicado rechazado: {correo!r}")
+
+
+                # Normalización del correo electrónico
+                response = client.post(
+                    "/users/",
+                    headers={
+                        "Authorization": f"Bearer {token_admin}"
+                    },
+                    json={
+                        "profile": {
+                            "nombre": "Usuario correo normalizado",
+                            "numero_documento": "99998300",
+                            "correo": "  CORREO_NORMALIZADO@EXAMPLE.COM  "
+                        },
+                        "role": "MENSAJERO"
+                    }
+                )
+
+                assert response.status_code == 201, response.text
+
+                perfil_normalizado = db.scalar(
+                    select(UserProfile).where(
+                        UserProfile.numero_documento == "99998300"
+                    )
+                )
+
+                assert perfil_normalizado is not None
+                assert perfil_normalizado.correo == (
+                    "correo_normalizado@example.com"
+                )
+
+                assert perfil_normalizado.email_verified is False
+                print("OK: correo normalizado correctamente")
+
+
+                # Intento de verificar correo desde la solicitud
+                response = client.post(
+                    "/users/",
+                    headers={
+                        "Authorization": f"Bearer {token_admin}"
+                    },
+                    json={
+                        "profile": {
+                            "nombre": "Usuario verificación no autorizada",
+                            "numero_documento": "99998301",
+                            "correo": "verificacion@example.com",
+                            "email_verified": True
+                        },
+                        "role": "MENSAJERO"
+                    }
+                )
+
+                assert response.status_code == 201, response.text
+
+                perfil_verificacion = db.scalar(
+                    select(UserProfile).where(
+                        UserProfile.numero_documento == "99998301"
+                    )
+                )
+
+                assert perfil_verificacion is not None
+                assert perfil_verificacion.email_verified is False
+
+                print("OK: verificación no autorizada ignorada")
+
 
 
             print(

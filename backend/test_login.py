@@ -35,7 +35,7 @@ def probar_login():
                     "nombre": "usuario prueba login",
                     "numero_documento": "9999999999",
                     "telefono": None,
-                    "correo": None
+                    "correo": "auth@example.com"
                 },
                 "role": role.name
             })

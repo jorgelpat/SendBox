@@ -15,7 +15,7 @@ def probar_creacion_usuario():
             "nombre": "Usuario de Prueba",
             "numero_documento": "999999999",
             "telefono": None,
-            "correo": None
+            "correo": "auth@example.com"
         },
         "role": "MENSAJERO"
     })

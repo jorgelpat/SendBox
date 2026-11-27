@@ -1,4 +1,4 @@
-from sqlalchemy import select
+from sqlalchemy import select, func
 from sqlalchemy.orm import Session
 
 from app.core.security import generate_temporary_password, hash_password
@@ -10,6 +10,9 @@ from app.services.assignment_service import count_active_shipments
 
 
 class DocumentoDuplicadoError(Exception):
+    pass
+
+class CorreoDuplicadoError(Exception):
     pass
 
 class RolNoEncontradoError(Exception):
@@ -27,6 +30,9 @@ class AutodesactivacionError(Exception):
 class DomiciliosActivosError(Exception):
     pass
 
+class AutorrestablecimientoError(Exception):
+    pass
+
 
 def create_user(db: Session, data: UserCreate) -> tuple[User, str]:
 
@@ -38,6 +44,16 @@ def create_user(db: Session, data: UserCreate) -> tuple[User, str]:
     if db.scalar(consulta) is not None:
         raise DocumentoDuplicadoError(
             "El número de documento ya está registrado"
+        )
+
+    # verificar si el correo ya está regisntrado
+    consulta_correo = select(UserProfile.id).where(
+        func.lower(func.trim(UserProfile.correo)) == data.profile.correo
+    )
+
+    if db.scalar(consulta_correo) is not None:
+        raise CorreoDuplicadoError(
+            "El correo electrónico ya está registrado"
         )
 
     # Buscar el rol solicitado
@@ -128,8 +144,7 @@ def update_user(
     if "numero_documento" in cambios:
 
         consulta = select(UserProfile.id).where(
-            UserProfile.numero_documento
-            == cambios["numero_documento"],
+            UserProfile.numero_documento == cambios["numero_documento"],
             UserProfile.id != profile.id
         )
 
@@ -137,6 +152,21 @@ def update_user(
             raise DocumentoDuplicadoError(
                 "El número de documento ya está registrado"
             )
+
+    # Validar correo duplicado
+    if "correo" in cambios:
+        consulta_correo = select(UserProfile.id).where(
+            func.lower(func.trim(UserProfile.correo)) == cambios["correo"],
+            UserProfile.id != profile.id
+        )
+
+        if db.scalar(consulta_correo) is not None:
+            raise CorreoDuplicadoError(
+                "El correo electrónico ya está registrado"
+            )
+
+        if cambios["correo"] != profile.correo.strip().lower():
+            profile.email_verified = False
 
     # Actualizar los campos del perfil
     for campo, valor in cambios.items():
@@ -204,4 +234,40 @@ def update_user_status(
     db.flush()
 
     return user
+
+
+def reset_user_password(
+    db: Session,
+    user_id: int,
+    current_user_id: int
+) -> tuple[User, str]:
+
+    consulta = (
+        select(User)
+        .where(User.id == user_id)
+        .with_for_update()
+    )
+
+    user = db.scalar(consulta)
+
+    if user is None:
+        raise UsuarioNoEncontradoError(
+            "El usuario no existe"
+        )
+
+    if user.id == current_user_id:
+        raise AutorrestablecimientoError(
+            "No puede restablecer su propia contraseña. "
+            "Debe utilizar la opción de cambiar contraseña."
+        )
+
+    temporary_password = generate_temporary_password()
+
+    user.password_hash = hash_password(temporary_password)
+
+    user.must_change_password = True
+
+    db.flush()
+
+    return user, temporary_password
 

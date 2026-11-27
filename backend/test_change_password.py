@@ -46,7 +46,7 @@ def probar_cambio_password():
                     "nombre": "Usuario Prueba Password",
                     "numero_documento": documento,
                     "telefono": None,
-                    "correo": None
+                    "correo": "auth@example.com"
                 },
                 "role": role.name
             })

@@ -1,4 +1,3 @@
-
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
@@ -41,7 +40,7 @@ def probar_actualizacion_usuarios():
                         "nombre": f"Prueba {nombre_rol}",
                         "numero_documento": documento,
                         "telefono": "3101234567",
-                        "correo": "prueba@example.com"
+                        "correo": f"{nombre_rol.lower()}@example.com"
                     },
                     "role": nombre_rol
                 })
@@ -112,6 +111,17 @@ def probar_actualizacion_usuarios():
 
                 url = f"/users/{usuario_id}"
 
+
+                # Simular un correo previamente verificado
+                mensajero.profile.email_verified = True
+
+                db.commit()
+                db.refresh(mensajero.profile)
+
+                assert mensajero.profile.email_verified is True
+                print("OK: correo previamente verificado simulado")
+
+
                 # 3. Actualización sin JWT
                 response = client.patch(
                     url,
@@ -139,27 +149,29 @@ def probar_actualizacion_usuarios():
 
                 # 5. Verificar campos no modificados
                 assert mensajero.profile.nombre == nombre_original
-
                 assert mensajero.profile.numero_documento == documento_original
-
                 assert mensajero.profile.correo == correo_original
+                assert mensajero.profile.email_verified is True
 
+                print("OK: verificación del correo permanece intacta")
                 print("OK: campos omitidos permanecen intactos")
 
-                # 6. Eliminar correo electrónico
+                # 6. Rechazar eliminación del correo electrónico
                 response = client.patch(
                     url,
                     headers=headers_admin,
                     json={"correo": None}
                 )
 
-                assert response.status_code == 200, response.text
+                assert response.status_code == 422, response.text
 
                 db.refresh(mensajero.profile)
 
-                assert mensajero.profile.correo is None
+                assert mensajero.profile.correo == correo_original
+                assert mensajero.profile.email_verified is True
 
-                print("OK: correo establecido en null")
+                print("OK: correo NULL rechazado")
+                print("OK: correo y verificación permanecen intactos")
 
                 # 7. Validar permisos
                 for nombre_rol in ["OPERADOR", "MENSAJERO"]:
@@ -254,7 +266,8 @@ def probar_actualizacion_usuarios():
                 assert mensajero.profile.numero_documento == documento_nuevo
                 assert mensajero.profile.nombre == nombre_original
                 assert mensajero.profile.telefono == "3001234567"
-                assert mensajero.profile.correo is None
+                assert mensajero.profile.correo == correo_original
+                assert mensajero.profile.email_verified is True
 
                 print("OK: número de documento actualizado")
 
@@ -281,6 +294,143 @@ def probar_actualizacion_usuarios():
 
                 assert response.status_code == 200, response.text
                 print("OK: documento nuevo permite login")
+
+                # 15. Validar correos inválidos
+                correos_invalidos = [
+                    ("Correo vacío", ""),
+                    ("Correo con espacios", "   "),
+                    ("Correo con formato inválido", "correo_invalido"),
+                    ("Correo demasiado largo", "a" * 250 + "@example.com")
+                ]
+
+                for descripcion, correo in correos_invalidos:
+                    response = client.patch(
+                        url,
+                        headers=headers_admin,
+                        json={"correo": correo}
+                    )
+
+                    assert response.status_code == 422, response.text
+
+                    db.refresh(mensajero.profile)
+
+                    assert mensajero.profile.correo == correo_original
+                    assert mensajero.profile.email_verified is True
+
+                    print(f"OK: {descripcion} rechazado")
+
+                # 16. Validar correos duplicados
+                correo_operador = usuarios["OPERADOR"]["user"].profile.correo
+
+                correos_duplicados = [
+                    correo_operador,
+                    correo_operador.upper(),
+                    f"  {correo_operador.upper()}  "
+                ]
+
+                for correo in correos_duplicados:
+                    response = client.patch(
+                        url,
+                        headers=headers_admin,
+                        json={"correo": correo}
+                    )
+
+                    assert response.status_code == 409, response.text
+
+                    assert response.json()["detail"] == (
+                        "El correo electrónico ya está registrado"
+                    )
+
+                    db.refresh(mensajero.profile)
+
+                    assert mensajero.profile.correo == correo_original
+                    assert mensajero.profile.email_verified is True
+
+                    print(f"OK: correo duplicado rechazado: {correo!r}")
+
+                # 17. Actualizar con el mismo correo
+                correos_propios = [
+                    correo_original,
+                    correo_original.upper(),
+                    f"  {correo_original.upper()}  "
+                ]
+
+                for correo in correos_propios:
+                    response = client.patch(
+                        url,
+                        headers=headers_admin,
+                        json={"correo": correo}
+                    )
+
+                    assert response.status_code == 200, response.text
+
+                    db.refresh(mensajero.profile)
+
+                    assert mensajero.profile.correo == correo_original
+                    assert mensajero.profile.email_verified is True
+
+                    print(f"OK: correo propio permitido: {correo!r}")
+
+                # 18. Cambiar correo electrónico
+                correo_nuevo = "nuevo_mensajero@example.com"
+
+                response = client.patch(
+                    url,
+                    headers=headers_admin,
+                    json={
+                        "correo": f"  {correo_nuevo.upper()}  "
+                    }
+                )
+
+                assert response.status_code == 200, response.text
+
+                db.refresh(mensajero.profile)
+
+                assert mensajero.profile.correo == correo_nuevo
+                assert mensajero.profile.email_verified is False
+
+                assert mensajero.profile.nombre == nombre_original
+                assert mensajero.profile.numero_documento == documento_nuevo
+                assert mensajero.profile.telefono == "3001234567"
+
+                print("OK: nuevo correo almacenado y normalizado")
+                print("OK: verificación del correo restablecida")
+                print("OK: demás campos permanecen intactos")
+
+                # 19. Intentar modificar directamente email_verified
+                response = client.patch(
+                    url,
+                    headers=headers_admin,
+                    json={
+                        "email_verified": True
+                    }
+                )
+
+                assert response.status_code == 200, response.text
+
+                db.refresh(mensajero.profile)
+
+                assert mensajero.profile.correo == correo_nuevo
+                assert mensajero.profile.email_verified is False
+
+                print("OK: verificación no autorizada ignorada")
+
+                # 20. Actualizar con el mismo correo no verificado
+                response = client.patch(
+                    url,
+                    headers=headers_admin,
+                    json={"correo": correo_nuevo}
+                )
+
+                assert response.status_code == 200, response.text
+
+                db.refresh(mensajero.profile)
+
+                assert mensajero.profile.correo == correo_nuevo
+                assert mensajero.profile.email_verified is False
+
+                print("OK: correo no verificado conserva su estado")
+
 
             print(
                 "Todas las pruebas de actualización "

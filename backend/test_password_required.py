@@ -43,7 +43,7 @@ def probar_cambio_obligatorio():
                     "nombre": "Prueba Cambio Obligatorio",
                     "numero_documento": documento,
                     "telefono": None,
-                    "correo": None
+                    "correo": "auth@example.com"
                 },
                 "role": role.name
             })

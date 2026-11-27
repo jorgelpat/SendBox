@@ -29,7 +29,7 @@ def probar_autenticacion():
                     "nombre": "Usuario prueba auth",
                     "numero_documento": "9999999999",
                     "telefono": None,
-                    "correo": None
+                    "correo": "auth@example.com"
                 },
                 "role": role.name
             })

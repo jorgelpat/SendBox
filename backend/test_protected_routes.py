@@ -34,7 +34,7 @@ def probar_rutas_protegidas():
                     "nombre": "Usuario prueba jwt",
                     "numero_documento": "99999999",
                     "telefono": None,
-                    "correo": None
+                    "correo": "auth@example.com"
                 },
                 "role": role.name
             })
