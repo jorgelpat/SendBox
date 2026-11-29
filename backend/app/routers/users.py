@@ -1,23 +1,34 @@
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, status, Response
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 from sqlalchemy.exc import IntegrityError
 
 from app.dependencies import get_db, require_roles
 from app.models import User
-from app.schemas.user import UserResponse, UserCreate, UserCreateResponse, UserDetailResponse, UserStatusUpdate
+from app.schemas.user import (
+    UserResponse, 
+    UserCreate, 
+    UserCreateResponse, 
+    UserDetailResponse, 
+    UserStatusUpdate, 
+    UserPasswordResetRequest, 
+    UserPasswordResetResponse
+)
 from app.schemas.user_profile import UserProfileUpdate
 from app.services.user_service import (
     create_user,
     update_user,    
     update_user_status,
+    reset_user_password,
     CorreoDuplicadoError,
     DocumentoDuplicadoError,
     RolNoEncontradoError,
     UsuarioNoEncontradoError,
     DatosInvalidosError,
     AutodesactivacionError,
-    DomiciliosActivosError
+    DomiciliosActivosError,
+    AutorrestablecimientoError,
+    ContrasenaAdministradorIncorrectaError
 )
 
 router = APIRouter(
@@ -203,3 +214,59 @@ def actualizar_estado_usuario(
             detail=str(error)
         )
 
+
+@router.post(
+    "/{user_id}/reset-password",
+    response_model=UserPasswordResetResponse,
+    status_code=status.HTTP_200_OK
+)
+def reset_password_endpoint(
+    user_id: int,
+    data: UserPasswordResetRequest,
+    response: Response,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_roles("ADMIN"))
+):
+
+    try:
+        user, temporary_password = reset_user_password(
+            db=db,
+            user_id=user_id,
+            current_user=current_user,
+            current_password=data.current_password.get_secret_value()
+        )
+
+        db.commit()
+        db.refresh(user)
+
+        response.headers["Cache-Control"] = "no-store"
+
+        return UserPasswordResetResponse(
+            user_id=user.id,
+            temporary_password=temporary_password,
+            must_change_password=user.must_change_password
+        )
+
+    except ContrasenaAdministradorIncorrectaError as e:
+        db.rollback()
+
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail=str(e)
+        )
+
+    except UsuarioNoEncontradoError as e:
+        db.rollback()
+
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=str(e)
+        )
+
+    except AutorrestablecimientoError as e:
+        db.rollback()
+
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=str(e)
+        )

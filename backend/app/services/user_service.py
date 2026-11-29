@@ -1,7 +1,7 @@
 from sqlalchemy import select, func
 from sqlalchemy.orm import Session
 
-from app.core.security import generate_temporary_password, hash_password
+from app.core.security import generate_temporary_password, hash_password, verify_password
 from app.models import User, UserProfile, Role, UserRole, Courier
 from app.schemas.user import UserCreate
 from app.schemas.user_profile import UserProfileUpdate
@@ -31,6 +31,9 @@ class DomiciliosActivosError(Exception):
     pass
 
 class AutorrestablecimientoError(Exception):
+    pass
+
+class ContrasenaAdministradorIncorrectaError(Exception):
     pass
 
 
@@ -239,9 +242,20 @@ def update_user_status(
 def reset_user_password(
     db: Session,
     user_id: int,
-    current_user_id: int
+    current_user: User,
+    current_password: str
 ) -> tuple[User, str]:
 
+    # Verificar contraseña del administrador
+    if not verify_password(
+        current_password,
+        current_user.password_hash
+    ):
+        raise ContrasenaAdministradorIncorrectaError(
+            "La contraseña del administrador es incorrecta"
+        )
+
+    # Buscar y bloquear al usuario objetivo
     consulta = (
         select(User)
         .where(User.id == user_id)
@@ -255,16 +269,18 @@ def reset_user_password(
             "El usuario no existe"
         )
 
-    if user.id == current_user_id:
+    # Impedir el autorrestablecimiento
+    if user.id == current_user.id:
         raise AutorrestablecimientoError(
             "No puede restablecer su propia contraseña. "
             "Debe utilizar la opción de cambiar contraseña."
         )
 
+    # Generar contraseña temporal
     temporary_password = generate_temporary_password()
 
+    # Actualizar credenciales
     user.password_hash = hash_password(temporary_password)
-
     user.must_change_password = True
 
     db.flush()

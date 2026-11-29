@@ -1,4 +1,4 @@
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, SecretStr
 from typing import Literal
 
 from app.schemas.user_profile import (
@@ -41,3 +41,7 @@ class UserPasswordResetResponse(BaseModel):
     temporary_password: str
     must_change_password: bool
 
+
+class UserPasswordResetRequest(BaseModel):
+    # SecretStr oculta el contenido cuando imprimimos la representación del objeto a diferencia de str
+    current_password: SecretStr
