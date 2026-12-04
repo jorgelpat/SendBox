@@ -38,7 +38,7 @@ def get_current_user(
 
     # Validar el JWT y obtener el ID
     try:
-        user_id = decode_access_token(
+        user_id, token_version = decode_access_token(
             credentials.credentials
         )
     except ValueError:
@@ -52,6 +52,9 @@ def get_current_user(
 
     # Comprobar que siga activo
     if not user.active:
+        raise error_authentication
+
+    if user.token_version != token_version:
         raise error_authentication
 
     return user

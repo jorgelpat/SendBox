@@ -16,7 +16,11 @@ if not SECRET_KEY:
     )
 
 
-def create_access_token(user_id: int) -> str:
+def create_access_token(
+    user_id: int, 
+    token_version: int
+) -> str:
+    
     expiration = datetime.now(timezone.utc) + timedelta(
         minutes=EXPIRE_MINUTES
     )
@@ -26,6 +30,7 @@ def create_access_token(user_id: int) -> str:
         "exp": expiration,
         "iat": datetime.now(timezone.utc),
         "type": "access",
+        "token_version": token_version
     }
 
     return jwt.encode(
@@ -35,14 +40,14 @@ def create_access_token(user_id: int) -> str:
     )
 
 
-def decode_access_token(token: str) -> int:
+def decode_access_token(token: str) -> tuple[int, int]:
     try:
         payload = jwt.decode(
             token,
             SECRET_KEY,
             algorithms=[ALGORITHM],
             options={
-                "require": ["sub", "exp", "iat", "type"]
+                "require": ["sub", "exp", "iat", "type", "token_version"]
             }
         )
 
@@ -58,7 +63,12 @@ def decode_access_token(token: str) -> int:
         ):
             raise ValueError("Identificador inválido")
 
-        return int(user_id)
+        token_version = payload["token_version"]
+
+        if type(token_version) is not int or token_version < 0:
+            raise ValueError("Versión de token inválida")
+
+        return int(user_id), token_version
 
     except (jwt.InvalidTokenError, ValueError) as exc:
         raise ValueError(

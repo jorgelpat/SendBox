@@ -41,10 +41,13 @@ def login(data:LoginRequest, db:Session=Depends(get_db)):
             headers={"WWW-Authenticate": "Bearer"},
         )
 
-    token = create_access_token(user.id)
+    access_token = create_access_token(
+        user_id=user.id,
+        token_version=user.token_version
+    )
 
     return LoginResponse(
-        access_token=token,
+        access_token=access_token,
         must_change_password=user.must_change_password
     )
 
