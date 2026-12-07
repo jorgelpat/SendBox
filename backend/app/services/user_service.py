@@ -187,17 +187,44 @@ def update_user_status(
     db: Session,
     user_id: int,
     active: bool,
-    current_user_id: int
+    current_user: User
 ) -> User:
 
+    # Guardar datos originales del administrador
+    administrador_id = current_user.id
+    version_original = current_user.token_version
+
+    # Buscar y bloquear ambos usuarios en orden ascendente
     consulta = (
         select(User)
-        .where(User.id == user_id)
+        .where(
+            User.id.in_([administrador_id, user_id])
+        )
+        .order_by(User.id)
         .with_for_update()
+        .execution_options(populate_existing=True)
     )
 
-    user = db.scalar(consulta)
+    usuarios = {
+        usuario.id: usuario
+        for usuario in db.scalars(consulta).all()
+    }
 
+    administrador = usuarios.get(administrador_id)
+    user = usuarios.get(user_id)
+
+    # Verificar nuevamente la sesión del administrador
+    if (
+        administrador is None
+        or not administrador.active
+        or administrador.token_version != version_original
+        or administrador.must_change_password
+    ):
+        raise SesionAdministradorInvalidaError(
+            "La sesión del administrador ya no es válida"
+        )
+
+    # Verificar existencia del usuario objetivo
     if user is None:
         raise UsuarioNoEncontradoError(
             "El usuario no existe"
@@ -205,7 +232,7 @@ def update_user_status(
 
     if not active:
 
-        if user.id == current_user_id:
+        if user.id == administrador_id:
             raise AutodesactivacionError(
                 "No puede desactivar su propia cuenta"
             )
@@ -214,6 +241,7 @@ def update_user_status(
             select(Courier)
             .where(Courier.user_id == user.id)
             .with_for_update()
+            .execution_options(populate_existing=True)
         )
 
         courier = db.scalar(consulta_courier)
@@ -234,6 +262,11 @@ def update_user_status(
                 )
 
             courier.active = False
+
+        # Revocar sesiones únicamente al desactivar
+        # una cuenta que estaba activa
+        if user.active:
+            user.token_version += 1
 
     user.active = active
 

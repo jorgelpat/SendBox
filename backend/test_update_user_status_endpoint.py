@@ -150,13 +150,49 @@ with engine.connect() as connection:
 
                 assert response.status_code == 200, response.text
 
-                datos["headers"] = headers
+                # Iniciar sesión nuevamente
+                response = client.post(
+                    "/auth/login",
+                    json={
+                        "numero_documento": datos["documento"],
+                        "password": datos["password"]
+                    }
+                )
+
+                assert response.status_code == 200, response.text
+
+                resultado = response.json()
+
+                assert resultado["must_change_password"] is False
+                assert resultado["access_token"]
+
+                # Guardar los encabezados con el nuevo JWT
+                datos["headers"] = {
+                    "Authorization": f"Bearer {resultado['access_token']}"
+                }
+
+                print(f"OK - Nuevo JWT obtenido para {nombre_rol}")
 
             admin_headers = usuarios["ADMIN"]["headers"]
             operador_headers = usuarios["OPERADOR"]["headers"]
             mensajero_headers = usuarios["MENSAJERO"]["headers"]
 
             print("Usuarios autenticados correctamente")
+
+            # Guardar las versiones originales de los usuarios
+            versiones_originales = {}
+
+            for nombre_rol, datos in usuarios.items():
+
+                db.refresh(datos["user"])
+
+                versiones_originales[nombre_rol] = (
+                    datos["user"].token_version
+                )
+
+                assert versiones_originales[nombre_rol] == 1
+
+            print("OK - Versiones originales registradas")
 
             # 7. PRUEBAS DE SEGURIDAD Y VALIDACIÓN
             response = client.patch(
@@ -222,6 +258,19 @@ with engine.connect() as connection:
 
             print("OK - Campo active obligatorio")
 
+            # Verificar que las solicitudes rechazadas
+            # no modificaron las versiones
+            for nombre_rol, datos in usuarios.items():
+
+                db.refresh(datos["user"])
+
+                assert (
+                    datos["user"].token_version
+                    == versiones_originales[nombre_rol]
+                )
+
+            print("OK - Solicitudes rechazadas conservan las versiones")
+
             # 8. DESACTIVAR OPERADOR
             response = client.patch(
                 f"/users/{operador.id}/status",
@@ -234,6 +283,13 @@ with engine.connect() as connection:
             db.refresh(operador)
 
             assert operador.active is False
+
+            assert (
+                operador.token_version
+                == versiones_originales["OPERADOR"] + 1
+            )
+
+            print("OK - Versión del operador incrementada en 1")
 
             print("OK - Operador desactivado")
 
@@ -262,6 +318,26 @@ with engine.connect() as connection:
 
             print("OK - JWT de operador inactivo bloqueado")
 
+            # Intentar desactivar una cuenta que ya está inactiva
+            response = client.patch(
+                f"/users/{operador.id}/status",
+                headers=admin_headers,
+                json={"active": False}
+            )
+
+            assert response.status_code == 200, response.text
+
+            db.refresh(operador)
+
+            assert operador.active is False
+
+            assert (
+                operador.token_version
+                == versiones_originales["OPERADOR"] + 1
+            )
+
+            print("OK - Desactivación repetida conserva la versión")
+
             # 9. REACTIVAR OPERADOR
             response = client.patch(
                 f"/users/{operador.id}/status",
@@ -275,7 +351,24 @@ with engine.connect() as connection:
 
             assert operador.active is True
 
+            assert (
+                operador.token_version
+                == versiones_originales["OPERADOR"] + 1
+            )
+
+            print("OK - Reactivación conserva la versión")
+
             print("OK - Operador reactivado")
+
+            # Intentar utilizar el JWT anterior a la desactivación
+            response = client.get(
+                "/auth/me",
+                headers=operador_headers
+            )
+
+            assert response.status_code == 401, response.text
+
+            print("OK - JWT anterior permanece revocado tras reactivación")
 
             response = client.post(
                 "/auth/login",
@@ -288,6 +381,63 @@ with engine.connect() as connection:
             assert response.status_code == 200, response.text
 
             print("OK - Login después de reactivación")
+
+            # Obtener el nuevo JWT
+            nuevo_token_operador = response.json()["access_token"]
+
+            nuevos_operador_headers = {
+                "Authorization": f"Bearer {nuevo_token_operador}"
+            }
+
+            # Verificar acceso con el nuevo JWT
+            response = client.get(
+                "/auth/me",
+                headers=nuevos_operador_headers
+            )
+
+            assert response.status_code == 200, response.text
+
+            print("OK - Nuevo JWT del operador válido")
+
+            # Verificar nuevamente el JWT anterior
+            response = client.get(
+                "/auth/me",
+                headers=operador_headers
+            )
+
+            assert response.status_code == 401, response.text
+
+            print("OK - Nuevo login no recupera el JWT anterior")
+
+            # Intentar activar una cuenta que ya está activa
+            response = client.patch(
+                f"/users/{operador.id}/status",
+                headers=admin_headers,
+                json={"active": True}
+            )
+
+            assert response.status_code == 200, response.text
+
+            db.refresh(operador)
+
+            assert operador.active is True
+
+            assert (
+                operador.token_version
+                == versiones_originales["OPERADOR"] + 1
+            )
+
+            print("OK - Activación repetida conserva la versión")
+
+            # Verificar que el nuevo JWT continúa siendo válido
+            response = client.get(
+                "/auth/me",
+                headers=nuevos_operador_headers
+            )
+
+            assert response.status_code == 200, response.text
+
+            print("OK - Activación repetida conserva la sesión actual")
 
             # 10. ASIGNAR DOMICILIO AL MENSAJERO
             assignment = Assignment(
@@ -324,6 +474,13 @@ with engine.connect() as connection:
             assert mensajero.active is True
             assert courier.active is True
 
+            assert (
+                mensajero.token_version
+                == versiones_originales["MENSAJERO"]
+            )
+
+            print("OK - Domicilio ASIGNADO conserva la versión")
+
             print("OK - Desactivación bloqueada con domicilio ASIGNADO")
 
             # 11. REGISTRAR RECOGIDA
@@ -353,7 +510,24 @@ with engine.connect() as connection:
             assert mensajero.active is True
             assert courier.active is True
 
+            assert (
+                mensajero.token_version
+                == versiones_originales["MENSAJERO"]
+            )
+
+            print("OK - Domicilio RECOGIDO conserva la versión")
+
             print("OK - Desactivación bloqueada con domicilio RECOGIDO")
+
+            # Verificar que el JWT original continúa siendo válido
+            response = client.get(
+                "/auth/me",
+                headers=mensajero_headers
+            )
+
+            assert response.status_code == 200, response.text
+
+            print("OK - Desactivaciones rechazadas conservan la sesión")
 
             # 12. REGISTRAR ENTREGA
             db.add(
@@ -382,7 +556,24 @@ with engine.connect() as connection:
             assert mensajero.active is False
             assert courier.active is False
 
+            assert (
+                mensajero.token_version
+                == versiones_originales["MENSAJERO"] + 1
+            )
+
+            print("OK - Primera revocación de sesiones del mensajero")
+
             print("OK - Mensajero desactivado después de entrega")
+
+            # Verificar que el JWT original fue invalidado
+            response = client.get(
+                "/auth/me",
+                headers=mensajero_headers
+            )
+
+            assert response.status_code == 401, response.text
+
+            print("OK - JWT del mensajero desactivado rechazado")
 
             # 13. REACTIVAR MENSAJERO
             response = client.patch(
@@ -399,8 +590,63 @@ with engine.connect() as connection:
             assert mensajero.active is True
             assert courier.active is False
 
+            assert (
+                mensajero.token_version
+                == versiones_originales["MENSAJERO"] + 1
+            )
+
+            print("OK - Reactivación del mensajero conserva la versión")
+
             print("OK - Mensajero reactivado")
             print("OK - Estado operativo permanece inhabilitado")
+
+            # Iniciar sesión nuevamente después de la reactivación
+            response = client.post(
+                "/auth/login",
+                json={
+                    "numero_documento": usuarios["MENSAJERO"]["documento"],
+                    "password": usuarios["MENSAJERO"]["password"]
+                }
+            )
+
+            assert response.status_code == 200, response.text
+
+            resultado = response.json()
+
+            assert resultado["must_change_password"] is False
+            assert resultado["access_token"]
+
+            # Conservar los encabezados del JWT anterior
+            mensajero_headers_anterior = mensajero_headers.copy()
+
+            # Actualizar los encabezados con el nuevo JWT
+            mensajero_headers = {
+                "Authorization": f"Bearer {resultado['access_token']}"
+            }
+
+            usuarios["MENSAJERO"]["headers"] = mensajero_headers
+
+            print("OK - Nuevo JWT del mensajero obtenido tras reactivación")
+
+            # Verificar que el nuevo JWT funciona correctamente
+            response = client.get(
+                "/auth/me",
+                headers=mensajero_headers
+            )
+
+            assert response.status_code == 200, response.text
+
+            print("OK - Nuevo JWT del mensajero válido")
+
+            # Verificar que el JWT original permanece revocado
+            response = client.get(
+                "/auth/me",
+                headers=mensajero_headers_anterior
+            )
+
+            assert response.status_code == 401, response.text
+
+            print("OK - JWT original del mensajero permanece revocado")
 
             # 14. CREAR SEGUNDO DOMICILIO
             shipment_2 = Shipment(
@@ -452,6 +698,17 @@ with engine.connect() as connection:
 
             db.commit()
 
+            db.refresh(mensajero)
+
+            assert mensajero.active is True
+
+            assert (
+                mensajero.token_version
+                == versiones_originales["MENSAJERO"] + 1
+            )
+
+            print("OK - Inhabilitación operativa no incrementa la versión")
+
             response = client.patch(
                 f"/users/{mensajero.id}/status",
                 headers=admin_headers,
@@ -465,6 +722,13 @@ with engine.connect() as connection:
 
             assert mensajero.active is True
             assert courier.active is False
+
+            assert (
+                mensajero.token_version
+                == versiones_originales["MENSAJERO"] + 1
+            )
+
+            print("OK - Desactivación rechazada conserva la versión")
 
             print(
                 "OK - Mensajero inhabilitado con "
@@ -512,7 +776,24 @@ with engine.connect() as connection:
             assert mensajero.active is False
             assert courier.active is False
 
+            assert (
+                mensajero.token_version
+                == versiones_originales["MENSAJERO"] + 2
+            )
+
+            print("OK - Segunda revocación de sesiones del mensajero")
+
             print("OK - Desactivación con domicilio CANCELADO")
+
+            # Verificar que el segundo JWT fue revocado
+            response = client.get(
+                "/auth/me",
+                headers=mensajero_headers
+            )
+
+            assert response.status_code == 401, response.text
+
+            print("OK - Segundo JWT del mensajero revocado")
 
             # 17. REACTIVAR MENSAJERO
             response = client.patch(
@@ -522,6 +803,59 @@ with engine.connect() as connection:
             )
 
             assert response.status_code == 200, response.text
+
+            db.refresh(mensajero)
+            db.refresh(courier)
+
+            assert mensajero.active is True
+            assert courier.active is False
+
+            assert (
+                mensajero.token_version
+                == versiones_originales["MENSAJERO"] + 2
+            )
+
+            print("OK - Segunda reactivación conserva la versión")
+
+            # Comprobar ambos JWT anteriores
+            for headers_anteriores in (
+                mensajero_headers_anterior,
+                mensajero_headers
+            ):
+
+                response = client.get(
+                    "/auth/me",
+                    headers=headers_anteriores
+                )
+
+                assert response.status_code == 401, response.text
+
+            print("OK - Ambos JWT anteriores permanecen revocados")
+
+            response = client.post(
+                "/auth/login",
+                json={
+                    "numero_documento": usuarios["MENSAJERO"]["documento"],
+                    "password": usuarios["MENSAJERO"]["password"]
+                }
+            )
+
+            assert response.status_code == 200, response.text
+
+            tercer_token_mensajero = response.json()["access_token"]
+
+            tercer_mensajero_headers = {
+                "Authorization": f"Bearer {tercer_token_mensajero}"
+            }
+
+            response = client.get(
+                "/auth/me",
+                headers=tercer_mensajero_headers
+            )
+
+            assert response.status_code == 200, response.text
+
+            print("OK - Tercer JWT del mensajero válido")
 
             # 18. ASIGNACIÓN HISTÓRICA CERRADA
             shipment_3 = Shipment(
@@ -592,7 +926,24 @@ with engine.connect() as connection:
             assert mensajero.active is False
             assert courier.active is False
 
+            assert (
+                mensajero.token_version
+                == versiones_originales["MENSAJERO"] + 3
+            )
+
+            print("OK - Tercera revocación de sesiones del mensajero")
+
             print("OK - Asignación histórica no impide desactivación")
+
+            # Comprobar que el tercer JWT fue revocado
+            response = client.get(
+                "/auth/me",
+                headers=tercer_mensajero_headers
+            )
+
+            assert response.status_code == 401, response.text
+
+            print("OK - Tercer JWT del mensajero revocado")
 
             # 19. MENSAJERO SIN DOMICILIOS
             data = UserCreate(
@@ -605,6 +956,12 @@ with engine.connect() as connection:
             )
 
             nuevo_mensajero, _ = create_user(db, data)
+
+            version_original_nuevo_mensajero = (
+                nuevo_mensajero.token_version
+            )
+
+            assert version_original_nuevo_mensajero == 0
 
             nuevo_courier = Courier(
                 user_id=nuevo_mensajero.id,
@@ -630,7 +987,72 @@ with engine.connect() as connection:
             assert nuevo_mensajero.active is False
             assert nuevo_courier.active is False
 
+            assert (
+                nuevo_mensajero.token_version
+                == version_original_nuevo_mensajero + 1
+            )
+
+            print("OK - Desactivación incrementa versión de cuenta nueva")
+
             print("OK - Mensajero sin domicilios desactivado")
+
+            # 20. VERIFICACIÓN FINAL DEL VERSIONAMIENTO
+            db.refresh(admin)
+            db.refresh(operador)
+            db.refresh(mensajero)
+            db.refresh(nuevo_mensajero)
+
+            # Verificar versiones finales
+            assert (
+                admin.token_version
+                == versiones_originales["ADMIN"]
+            )
+
+            assert (
+                operador.token_version
+                == versiones_originales["OPERADOR"] + 1
+            )
+
+            assert (
+                mensajero.token_version
+                == versiones_originales["MENSAJERO"] + 3
+            )
+
+            assert (
+                nuevo_mensajero.token_version
+                == version_original_nuevo_mensajero + 1
+            )
+
+            assert admin.active is True
+
+            print("OK - Versiones finales correctas")
+
+            # Verificar que el administrador conserva sus permisos
+            response = client.get(
+                "/auth/test-admin",
+                headers=admin_headers
+            )
+
+            assert response.status_code == 200, response.text
+
+            print("OK - Administrador conserva su sesión y permisos")
+
+            # Verificar que el operador conserva su nueva sesión
+            response = client.get(
+                "/auth/me",
+                headers=nuevos_operador_headers
+            )
+
+            assert response.status_code == 200, response.text
+
+            print("OK - Operador conserva su nueva sesión")
+
+            # Mostrar versiones finales
+            print("\nVERSIONES FINALES")
+            print(f"ADMIN: {admin.token_version}")
+            print(f"OPERADOR: {operador.token_version}")
+            print(f"MENSAJERO: {mensajero.token_version}")
+            print(f"NUEVO MENSAJERO: {nuevo_mensajero.token_version}")
 
             print("\nTODAS LAS PRUEBAS SUPERADAS")
 

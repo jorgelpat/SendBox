@@ -183,13 +183,22 @@ def actualizar_estado_usuario(
             db=db,
             user_id=user_id,
             active=data.active,
-            current_user_id=current_user.id
+            current_user=current_user
         )
 
         db.commit()
         db.refresh(user)
 
         return user
+
+    except SesionAdministradorInvalidaError as error:
+        db.rollback()
+
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail=str(error),
+            headers={"WWW-Authenticate": "Bearer"}
+        )
 
     except UsuarioNoEncontradoError as error:
         db.rollback()
