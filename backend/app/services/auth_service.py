@@ -1,4 +1,3 @@
-
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -64,6 +63,23 @@ def change_password(
     new_password: str
 ) -> None:
 
+    version_original = user.token_version
+
+    consulta = (
+        select(User)
+        .where(User.id == user.id)
+        .with_for_update()
+        .execution_options(populate_existing=True)
+    )
+
+    user = db.scalar(consulta)
+
+    if user is None or not user.active:
+        raise UsuarioInactivoError("El usuario no está disponible")
+
+    if user.token_version != version_original:
+        raise UsuarioInactivoError("La sesión ya no es válida")
+
     # Verificar la contraseña actual
     if not verify_password(
         current_password,
@@ -83,6 +99,8 @@ def change_password(
 
     # Desactivar el cambio obligatorio
     user.must_change_password = False
+
+    user.token_version += 1
 
     # Enviar cambios a Postgre
     db.flush()

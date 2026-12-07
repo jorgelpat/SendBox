@@ -122,6 +122,27 @@ def probar_restablecimiento_contrasenas():
 
                     print(f"OK: contraseña actualizada de {nombre}")
 
+                    # Iniciar sesión nuevamente
+                    response = client.post(
+                        "/auth/login",
+                        json={
+                            "numero_documento": datos_usuario["documento"],
+                            "password": datos_usuario["password"]
+                        }
+                    )
+
+                    assert response.status_code == 200, response.text
+
+                    resultado = response.json()
+
+                    assert resultado["must_change_password"] is False
+                    assert resultado["access_token"]
+
+                    # Guardar el nuevo JWT
+                    datos_usuario["token"] = resultado["access_token"]
+
+                    print(f"OK: nuevo JWT obtenido para {nombre}")
+
                 # 4. Desactivar usuario de prueba
                 usuario_inactivo = usuarios["USUARIO_INACTIVO"]["user"]
 
@@ -158,6 +179,12 @@ def probar_restablecimiento_contrasenas():
 
                 admin_secundario = usuarios["ADMIN_SECUNDARIO"]["user"]
                 admin_temporal = usuarios["ADMIN_TEMPORAL"]["user"]
+
+                # Guardar versiones originales de todos los usuarios
+                versiones_originales = {
+                    nombre: datos_usuario["user"].token_version
+                    for nombre, datos_usuario in usuarios.items()
+                }
 
                 password_admin = usuarios["ADMIN"]["password"]
 
@@ -375,6 +402,18 @@ def probar_restablecimiento_contrasenas():
 
                 print("OK: restricciones no modificaron las credenciales")
 
+                # Verificar versiones después de los intentos fallidos
+                for nombre, datos_usuario in usuarios.items():
+
+                    db.refresh(datos_usuario["user"])
+
+                    assert (
+                        datos_usuario["user"].token_version
+                        == versiones_originales[nombre]
+                    ), f"Versión modificada inesperadamente: {nombre}"
+
+                print("OK: intentos fallidos no incrementaron token_version")
+
                 # 20. Guardar información original del operador
                 db.refresh(operador)
                 db.refresh(operador.profile)
@@ -439,6 +478,24 @@ def probar_restablecimiento_contrasenas():
                 assert operador.password_hash != hash_original_operador
                 assert operador.must_change_password is True
                 assert operador.active is True
+
+                # Verificar incremento de versión del operador
+                assert (
+                    operador.token_version
+                    == versiones_originales["OPERADOR"] + 1
+                )
+
+                print("OK: token_version del OPERADOR incrementado")
+
+                # Verificar que la versión del administrador no cambió
+                db.refresh(admin)
+
+                assert (
+                    admin.token_version
+                    == versiones_originales["ADMIN"]
+                )
+
+                print("OK: token_version del ADMIN permanece intacto")
 
                 print("OK: cambios del restablecimiento guardados en PostgreSQL")
 
@@ -541,9 +598,19 @@ def probar_restablecimiento_contrasenas():
                     headers=headers_operador_anterior
                 )
 
-                assert response.status_code == 403, response.text
+                assert response.status_code == 401, response.text
 
-                print("OK: funcionalidades bloqueadas con el JWT anterior")
+                print("OK: JWT anterior del OPERADOR revocado")
+
+                # Verificar revocación directamente en la autenticación
+                response = client.get(
+                    "/auth/me",
+                    headers=headers_operador_anterior
+                )
+
+                assert response.status_code == 401, response.text
+
+                print("OK: JWT anterior no permite autenticación")
 
                 # 30. Consultar perfil con contraseña temporal
                 response = client.get(
@@ -587,6 +654,24 @@ def probar_restablecimiento_contrasenas():
 
                 print("OK: contraseña definitiva establecida")
                 print("OK: obligación de cambiar contraseña eliminada")
+
+                # Verificar segundo incremento de versión
+                assert (
+                    operador.token_version
+                    == versiones_originales["OPERADOR"] + 2
+                )
+
+                print("OK: segundo incremento de token_version confirmado")
+
+                # Verificar revocación del JWT temporal
+                response = client.get(
+                    "/auth/me",
+                    headers=headers_operador_temporal
+                )
+
+                assert response.status_code == 401, response.text
+
+                print("OK: JWT temporal del OPERADOR revocado")
 
                 # 32. Rechazar login con contraseña temporal utilizada
                 response = client.post(
@@ -639,6 +724,26 @@ def probar_restablecimiento_contrasenas():
                 assert response.status_code == 200, response.text
 
                 print("OK: funcionalidades del OPERADOR recuperadas")
+
+                # Verificar que los JWT anteriores permanecen revocados
+                tokens_anteriores = {
+                    "original": headers_operador_anterior,
+                    "temporal": headers_operador_temporal
+                }
+
+                for nombre_token, headers_token in tokens_anteriores.items():
+
+                    response = client.get(
+                        "/auth/me",
+                        headers=headers_token
+                    )
+
+                    assert response.status_code == 401, response.text
+
+                    print(
+                        f"OK: JWT {nombre_token} del OPERADOR "
+                        "permanece revocado"
+                    )
 
                 # 35. Verificar estado inicial del usuario inactivo
                 db.refresh(usuario_inactivo)
@@ -698,6 +803,13 @@ def probar_restablecimiento_contrasenas():
                 print("OK: nuevo hash del usuario inactivo verificado")
                 print("OK: la cuenta permanece inactiva")
 
+                assert (
+                    usuario_inactivo.token_version
+                    == versiones_originales["USUARIO_INACTIVO"] + 1
+                )
+
+                print("OK: token_version del usuario inactivo incrementado")
+
                 # 38. Intentar login mientras la cuenta está inactiva
                 response = client.post(
                     "/auth/login",
@@ -748,6 +860,26 @@ def probar_restablecimiento_contrasenas():
 
                 print("OK: usuario reactivado correctamente")
                 print("OK: reactivación conserva el cambio obligatorio de contraseña")
+
+                assert (
+                    usuario_inactivo.token_version
+                    == versiones_originales["USUARIO_INACTIVO"] + 1
+                )
+
+                print("OK: reactivación no incrementa token_version")
+
+                response = client.get(
+                    "/auth/me",
+                    headers={
+                        "Authorization": (
+                            f"Bearer {usuarios['USUARIO_INACTIVO']['token']}"
+                        )
+                    }
+                )
+
+                assert response.status_code == 401, response.text
+
+                print("OK: JWT anterior permanece revocado tras la reactivación")
 
                 # 41. Login después de reactivar la cuenta
                 response = client.post(
@@ -851,6 +983,28 @@ def probar_restablecimiento_contrasenas():
                 print("OK: nuevo hash del ADMIN_SECUNDARIO verificado")
                 print("OK: ADMIN_SECUNDARIO conserva su rol y estado activo")
 
+                assert (
+                    admin_secundario.token_version
+                    == versiones_originales["ADMIN_SECUNDARIO"] + 1
+                )
+
+                print("OK: token_version del ADMIN_SECUNDARIO incrementado")
+
+                headers_admin_secundario_anterior = {
+                    "Authorization": (
+                        f"Bearer {usuarios['ADMIN_SECUNDARIO']['token']}"
+                    )
+                }
+
+                response = client.get(
+                    "/auth/me",
+                    headers=headers_admin_secundario_anterior
+                )
+
+                assert response.status_code == 401, response.text
+
+                print("OK: JWT anterior del ADMIN_SECUNDARIO revocado")
+
                 # 46. Rechazar login con contraseña anterior
                 response = client.post(
                     "/auth/login",
@@ -949,6 +1103,22 @@ def probar_restablecimiento_contrasenas():
 
                 print("OK: contraseña definitiva del ADMIN_SECUNDARIO establecida")
 
+                assert (
+                    admin_secundario.token_version
+                    == versiones_originales["ADMIN_SECUNDARIO"] + 2
+                )
+
+                print("OK: segundo incremento de versión del ADMIN_SECUNDARIO")
+
+                response = client.get(
+                    "/auth/me",
+                    headers=headers_admin_secundario_temporal
+                )
+
+                assert response.status_code == 401, response.text
+
+                print("OK: JWT temporal del ADMIN_SECUNDARIO revocado")
+
                 # 50. Login con contraseña definitiva
                 response = client.post(
                     "/auth/login",
@@ -984,6 +1154,25 @@ def probar_restablecimiento_contrasenas():
 
                 print("OK: privilegios del ADMIN_SECUNDARIO recuperados")
 
+                tokens_anteriores_admin = {
+                    "original": headers_admin_secundario_anterior,
+                    "temporal": headers_admin_secundario_temporal
+                }
+
+                for nombre_token, headers_token in tokens_anteriores_admin.items():
+
+                    response = client.get(
+                        "/auth/me",
+                        headers=headers_token
+                    )
+
+                    assert response.status_code == 401, response.text
+
+                    print(
+                        f"OK: JWT {nombre_token} del ADMIN_SECUNDARIO "
+                        "permanece revocado"
+                    )
+
                 # 51. Verificar administrador principal
                 db.refresh(admin)
 
@@ -997,6 +1186,24 @@ def probar_restablecimiento_contrasenas():
                 )
 
                 print("OK: credenciales del ADMIN principal permanecen intactas")
+
+                # Verificar que la versión del administrador no cambió
+                assert (
+                    admin.token_version
+                    == versiones_originales["ADMIN"]
+                )
+
+                print("OK: versión del ADMIN principal permanece intacta")
+
+                # Verificar que su JWT continúa siendo válido
+                response = client.get(
+                    "/auth/test-admin",
+                    headers=headers_admin
+                )
+
+                assert response.status_code == 200, response.text
+
+                print("OK: JWT del ADMIN principal permanece válido")
 
                 print(
                     "\nTodas las pruebas de restablecimiento "

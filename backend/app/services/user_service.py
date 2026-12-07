@@ -36,6 +36,9 @@ class AutorrestablecimientoError(Exception):
 class ContrasenaAdministradorIncorrectaError(Exception):
     pass
 
+class SesionAdministradorInvalidaError(Exception):
+    pass
+
 
 def create_user(db: Session, data: UserCreate) -> tuple[User, str]:
 
@@ -246,31 +249,63 @@ def reset_user_password(
     current_password: str
 ) -> tuple[User, str]:
 
+    # Guardar datos originales del administrador
+    administrador_id = current_user.id
+    version_original = current_user.token_version
+
+    # Buscar y bloquear ambos usuarios en orden ascendente
+    consulta = (
+        select(User)
+        .where(
+            User.id.in_([administrador_id, user_id])
+        )
+        .order_by(User.id)
+        .with_for_update()
+        .execution_options(populate_existing=True)
+    )
+
+    usuarios = {
+        usuario.id: usuario
+        for usuario in db.scalars(consulta).all()
+    }
+
+    # Recuperar administrador y usuario objetivo
+    administrador = usuarios.get(administrador_id)
+    user = usuarios.get(user_id)
+
+    # Verificar estado y versión del administrador
+    if (
+        administrador is None
+        or not administrador.active
+        or administrador.token_version != version_original
+    ):
+        raise SesionAdministradorInvalidaError(
+            "La sesión del administrador ya no es válida"
+        )
+
+    # Verificar cambio obligatorio de contraseña
+    if administrador.must_change_password:
+        raise SesionAdministradorInvalidaError(
+            "La sesión del administrador ya no es válida"
+        )
+
     # Verificar contraseña del administrador
     if not verify_password(
         current_password,
-        current_user.password_hash
+        administrador.password_hash
     ):
         raise ContrasenaAdministradorIncorrectaError(
             "La contraseña del administrador es incorrecta"
         )
 
-    # Buscar y bloquear al usuario objetivo
-    consulta = (
-        select(User)
-        .where(User.id == user_id)
-        .with_for_update()
-    )
-
-    user = db.scalar(consulta)
-
+    # Verificar existencia del usuario objetivo
     if user is None:
         raise UsuarioNoEncontradoError(
             "El usuario no existe"
         )
 
     # Impedir el autorrestablecimiento
-    if user.id == current_user.id:
+    if user.id == administrador.id:
         raise AutorrestablecimientoError(
             "No puede restablecer su propia contraseña. "
             "Debe utilizar la opción de cambiar contraseña."
@@ -282,6 +317,7 @@ def reset_user_password(
     # Actualizar credenciales
     user.password_hash = hash_password(temporary_password)
     user.must_change_password = True
+    user.token_version += 1
 
     db.flush()
 

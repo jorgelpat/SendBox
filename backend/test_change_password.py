@@ -56,6 +56,7 @@ def probar_cambio_password():
             db.commit()
 
             user_id = user.id
+            version_original = user.token_version
             nuevo_password = "NuevaClaveSegura2026!"
 
             with TestClient(app) as client:
@@ -119,6 +120,13 @@ def probar_cambio_password():
 
                 print("OK: contraseña corta rechazada")
 
+                # Verificar versión después de intentos fallidos
+                db.refresh(user)
+
+                assert user.token_version == version_original
+
+                print("OK: intentos fallidos no incrementan token_version")
+
                 # Cambio correcto
                 response = client.post(
                     "/auth/change-password",
@@ -150,6 +158,20 @@ def probar_cambio_password():
 
                 print("OK: hash y estado actualizados")
 
+                # Verificar incremento de versión
+                assert usuario_actualizado.token_version == version_original + 1
+
+                print("OK: token_version incrementado correctamente")
+
+                # Verificar revocación del JWT anterior
+                response = client.get(
+                    "/auth/me",
+                    headers=headers
+                )
+
+                assert response.status_code == 401, response.text
+
+                print("OK: JWT anterior revocado")
 
                 # Login con contraseña anterior
                 response = client.post(
@@ -177,6 +199,33 @@ def probar_cambio_password():
                 assert response.json()["must_change_password"] is False
 
                 print("OK: login con contraseña nueva")
+
+                # Verificar autenticación con el nuevo JWT
+                nuevo_token = response.json()["access_token"]
+
+                nuevos_headers = {
+                    "Authorization": f"Bearer {nuevo_token}"
+                }
+
+                response = client.get(
+                    "/auth/me",
+                    headers=nuevos_headers
+                )
+
+                assert response.status_code == 200, response.text
+
+                print("OK: nuevo JWT permite autenticación")
+
+
+                # Verificar que el JWT anterior permanece revocado
+                response = client.get(
+                    "/auth/me",
+                    headers=headers
+                )
+
+                assert response.status_code == 401, response.text
+
+                print("OK: JWT anterior permanece revocado")
 
             print("Todas las pruebas finalizaron correctamente")
 

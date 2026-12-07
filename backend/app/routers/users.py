@@ -28,7 +28,8 @@ from app.services.user_service import (
     AutodesactivacionError,
     DomiciliosActivosError,
     AutorrestablecimientoError,
-    ContrasenaAdministradorIncorrectaError
+    ContrasenaAdministradorIncorrectaError,
+    SesionAdministradorInvalidaError
 )
 
 router = APIRouter(
@@ -245,6 +246,15 @@ def reset_password_endpoint(
             user_id=user.id,
             temporary_password=temporary_password,
             must_change_password=user.must_change_password
+        )
+
+    except SesionAdministradorInvalidaError as e:
+        db.rollback()
+
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail=str(e),
+            headers={"WWW-Authenticate": "Bearer"}
         )
 
     except ContrasenaAdministradorIncorrectaError as e:

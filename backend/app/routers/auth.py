@@ -89,6 +89,15 @@ def change_my_password(
             detail="La contraseña nueva debe ser diferente"
         )
 
+    except UsuarioInactivoError as e:
+        db.rollback()
+
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail=str(e),
+            headers={"WWW-Authenticate": "Bearer"}
+        )
+
     return { "message": "Contraseña actualizada correctamente" }
 
 
