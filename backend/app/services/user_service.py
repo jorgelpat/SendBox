@@ -112,18 +112,59 @@ def create_user(db: Session, data: UserCreate) -> tuple[User, str]:
 def update_user(
     db: Session,
     user_id: int,
-    data: UserProfileUpdate
+    data: UserProfileUpdate,
+    current_user: User
 ) -> User:
 
-    # Buscar el usuario
-    user = db.get(User, user_id)
+    # Guardar datos originales del administrador
+    administrador_id = current_user.id
+    version_original = current_user.token_version
 
+    # Buscar y bloquear ambos usuarios
+    consulta = (
+        select(User)
+        .where(
+            User.id.in_([administrador_id, user_id])
+        )
+        .order_by(User.id)
+        .with_for_update()
+        .execution_options(populate_existing=True)
+    )
+
+    usuarios = {
+        usuario.id: usuario
+        for usuario in db.scalars(consulta).all()
+    }
+
+    administrador = usuarios.get(administrador_id)
+    user = usuarios.get(user_id)
+
+    # Verificar nuevamente la sesión del administrador
+    if (
+        administrador is None
+        or not administrador.active
+        or administrador.token_version != version_original
+        or administrador.must_change_password
+    ):
+        raise SesionAdministradorInvalidaError(
+            "La sesión del administrador ya no es válida"
+        )
+
+    # Verificar existencia del usuario
     if user is None:
         raise UsuarioNoEncontradoError(
             "El usuario no existe"
         )
 
-    profile = user.profile
+    # Buscar y bloquear el perfil asociado
+    consulta_profile = (
+        select(UserProfile)
+        .where(UserProfile.id == user.user_profile_id)
+        .with_for_update()
+        .execution_options(populate_existing=True)
+    )
+
+    profile = db.scalar(consulta_profile)
 
     if profile is None:
         raise UsuarioNoEncontradoError(
@@ -132,6 +173,9 @@ def update_user(
 
     # Obtener únicamente los campos enviados
     cambios = data.model_dump(exclude_unset=True)
+
+    # Indicador de revocación de sesiones
+    revocar_sesiones = False
 
     # Validar campos obligatorios
     for campo in ("nombre", "numero_documento"):
@@ -159,8 +203,13 @@ def update_user(
                 "El número de documento ya está registrado"
             )
 
+        # Detectar cambio real de documento
+        if cambios["numero_documento"] != profile.numero_documento:
+            revocar_sesiones = True
+
     # Validar correo duplicado
     if "correo" in cambios:
+
         consulta_correo = select(UserProfile.id).where(
             func.lower(func.trim(UserProfile.correo)) == cambios["correo"],
             UserProfile.id != profile.id
@@ -171,12 +220,18 @@ def update_user(
                 "El correo electrónico ya está registrado"
             )
 
+        # Detectar cambio real de correo
         if cambios["correo"] != profile.correo.strip().lower():
             profile.email_verified = False
+            revocar_sesiones = True
 
     # Actualizar los campos del perfil
     for campo, valor in cambios.items():
         setattr(profile, campo, valor)
+
+    # Revocar sesiones si cambiaron datos sensibles
+    if revocar_sesiones:
+        user.token_version += 1
 
     db.flush()
 

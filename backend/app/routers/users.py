@@ -128,12 +128,26 @@ def actualizar_usuario(
     )
 ):
     try:
-        user = update_user(db, user_id, data)
+        user = update_user(
+            db=db,
+            user_id=user_id,
+            data=data,
+            current_user=current_user
+        )
 
         db.commit()
         db.refresh(user)
 
         return user
+
+    except SesionAdministradorInvalidaError as error:
+        db.rollback()
+
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail=str(error),
+            headers={"WWW-Authenticate": "Bearer"}
+        )
 
     except UsuarioNoEncontradoError as error:
         db.rollback()
