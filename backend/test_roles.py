@@ -75,6 +75,21 @@ def probar_roles():
             # sin confirmar la transacción externa
             db.commit()
 
+            # Registrar las versiones iniciales
+            versiones_originales = {}
+
+            for nombre_rol, datos_usuario in usuarios.items():
+
+                db.refresh(datos_usuario["user"])
+
+                versiones_originales[nombre_rol] = (
+                    datos_usuario["user"].token_version
+                )
+
+                assert versiones_originales[nombre_rol] == 0
+
+            print("OK: versiones iniciales correctas")
+
             with TestClient(app) as client:
 
                 # 1. Verificar acceso sin JWT
@@ -155,7 +170,69 @@ def probar_roles():
                         response.text
                     )
 
-                    datos_usuario["token"] = token
+                    # Conservar el JWT original para comprobar su revocación
+                    datos_usuario["token_original"] = token
+
+                    # Actualizar la contraseña almacenada
+                    datos_usuario["password"] = nueva_password
+
+                    # Verificar incremento de la versión
+                    db.refresh(datos_usuario["user"])
+
+                    assert (
+                        datos_usuario["user"].token_version
+                        == versiones_originales[nombre_rol] + 1
+                    )
+
+                    assert (
+                        datos_usuario["user"].must_change_password
+                        is False
+                    )
+
+                    # Verificar que el JWT original fue revocado
+                    response = client.get(
+                        "/auth/me",
+                        headers={
+                            "Authorization": f"Bearer {token}"
+                        }
+                    )
+
+                    assert response.status_code == 401, response.text
+
+                    print(f"OK: JWT original de {nombre_rol} revocado")
+
+                    # Iniciar sesión con la contraseña definitiva
+                    response = client.post(
+                        "/auth/login",
+                        json={
+                            "numero_documento": datos_usuario["documento"],
+                            "password": datos_usuario["password"]
+                        }
+                    )
+
+                    assert response.status_code == 200, response.text
+
+                    resultado = response.json()
+
+                    assert resultado["must_change_password"] is False
+                    assert resultado["access_token"]
+
+                    # Almacenar el nuevo JWT
+                    datos_usuario["token"] = resultado["access_token"]
+
+                    # Verificar que el nuevo JWT funciona
+                    response = client.get(
+                        "/auth/me",
+                        headers={
+                            "Authorization": f"Bearer {datos_usuario['token']}"
+                        }
+                    )
+
+                    assert response.status_code == 200, response.text
+
+                    assert response.json()["id"] == datos_usuario["user"].id
+
+                    print(f"OK: {nombre_rol} autenticado con nuevo JWT")
 
                 print(
                     "OK: contraseñas actualizadas"
@@ -307,6 +384,48 @@ def probar_roles():
                 assert response.status_code == 422, response.text
                 print("OK: ID inválido devuelve 422")
 
+                # Verificación final de versiones y sesiones
+                for nombre_rol, datos_usuario in usuarios.items():
+
+                    db.refresh(datos_usuario["user"])
+
+                    assert (
+                        datos_usuario["user"].token_version
+                        == versiones_originales[nombre_rol] + 1
+                    )
+
+                    # Verificar que el JWT original sigue revocado
+                    response = client.get(
+                        "/auth/me",
+                        headers={
+                            "Authorization": (
+                                f"Bearer {datos_usuario['token_original']}"
+                            )
+                        }
+                    )
+
+                    assert response.status_code == 401, response.text
+
+                    # Verificar que el JWT actual sigue vigente
+                    response = client.get(
+                        "/auth/me",
+                        headers={
+                            "Authorization": f"Bearer {datos_usuario['token']}"
+                        }
+                    )
+
+                    assert response.status_code == 200, response.text
+
+                    print(f"OK: {nombre_rol} conserva su versión y sesión")
+
+                print("\nVERSIONES FINALES")
+
+                for nombre_rol, datos_usuario in usuarios.items():
+
+                    print(
+                        f"{nombre_rol}: "
+                        f"{datos_usuario['user'].token_version}"
+                    )
 
 
             print(

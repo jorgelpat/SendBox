@@ -1,4 +1,3 @@
-
 from fastapi.testclient import TestClient
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -61,6 +60,12 @@ def probar_cambio_obligatorio():
             nueva_password = "ClaveNuevaSegura2026!"
 
             assert user.must_change_password is True
+
+            version_original = user.token_version
+
+            assert version_original == 0
+
+            print("OK: versión inicial del usuario correcta")
 
             with TestClient(app) as client:
 
@@ -135,23 +140,26 @@ def probar_cambio_obligatorio():
                 )
 
                 print("OK: cambio obligatorio desactivado")
+
+                assert (
+                    usuario_actualizado.token_version
+                    == version_original + 1
+                )
+
+                print("OK: cambio de contraseña incrementa la versión")
                 
 
-                # Acceder con el JWT original
+                # Intentar acceder con el JWT original
                 response = client.get(
                     "/auth/test-protected",
                     headers=headers
                 )
 
-                assert response.status_code == 200, (
+                assert response.status_code == 401, (
                     response.text
                 )
 
-                assert (
-                    response.json()["user_id"] == user_id
-                )
-
-                print("OK: acceso autorizado después del cambio")
+                print("OK: JWT original revocado después del cambio")
 
 
                 # Login con contraseña anterior
@@ -183,12 +191,70 @@ def probar_cambio_obligatorio():
                     response.text
                 )
 
+                resultado_login_nuevo = response.json()
+
                 assert (
-                    response.json()["must_change_password"]
+                    resultado_login_nuevo["must_change_password"]
                     is False
                 )
 
+                assert resultado_login_nuevo["access_token"]
+
+                token_nuevo = resultado_login_nuevo["access_token"]
+
+                headers_nuevo = {
+                    "Authorization": f"Bearer {token_nuevo}"
+                }
+
                 print("OK: login con contraseña nueva")
+
+                # Acceder a la ruta protegida con el nuevo JWT
+                response = client.get(
+                    "/auth/test-protected",
+                    headers=headers_nuevo
+                )
+
+                assert response.status_code == 200, (
+                    response.text
+                )
+
+                assert (
+                    response.json()["user_id"] == user_id
+                )
+
+                print("OK: acceso autorizado con el nuevo JWT")
+
+                # Verificar que el nuevo login conserva la versión
+                db.refresh(usuario_actualizado)
+
+                assert (
+                    usuario_actualizado.token_version
+                    == version_original + 1
+                )
+
+                assert (
+                    usuario_actualizado.must_change_password
+                    is False
+                )
+
+                print("OK: nuevo login conserva la versión")
+
+                # Verificar que el JWT original sigue revocado
+                response = client.get(
+                    "/auth/test-protected",
+                    headers=headers
+                )
+
+                assert response.status_code == 401, (
+                    response.text
+                )
+
+                print("OK: JWT original permanece revocado")
+
+                print(
+                    f"Versión final: "
+                    f"{usuario_actualizado.token_version}"
+                )
 
             print(
                 "Todas las pruebas del cambio obligatorio "

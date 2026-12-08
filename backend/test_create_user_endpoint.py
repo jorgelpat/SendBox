@@ -65,6 +65,21 @@ def probar_creacion_usuarios():
             # La transacción externa sigue abierta.
             db.commit()
 
+            # Registrar las versiones iniciales
+            versiones_originales = {}
+
+            for nombre_rol, datos_usuario in usuarios.items():
+
+                db.refresh(datos_usuario["user"])
+
+                versiones_originales[nombre_rol] = (
+                    datos_usuario["user"].token_version
+                )
+
+                assert versiones_originales[nombre_rol] == 0
+
+            print("OK: versiones iniciales correctas")
+
 
             with TestClient(app) as client:
 
@@ -128,9 +143,13 @@ def probar_creacion_usuarios():
                 print("OK: contraseña temporal bloquea creación")
 
 
-                # Cambiar contrasñea de los 3 usuarios
+                # Cambiar contraseña de los 3 usuarios
                 for nombre_rol in roles:
+
                     datos_usuario = usuarios[nombre_rol]
+
+                    # Conservar el JWT original
+                    datos_usuario["token_original"] = datos_usuario["token"]
 
                     nueva_password = (
                         f"ClaveSegura{nombre_rol}2026!"
@@ -140,7 +159,7 @@ def probar_creacion_usuarios():
                         "/auth/change-password",
                         headers={
                             "Authorization": (
-                                f"Bearer {datos_usuario['token']}"
+                                f"Bearer {datos_usuario['token_original']}"
                             )
                         },
                         json={
@@ -151,7 +170,78 @@ def probar_creacion_usuarios():
 
                     assert response.status_code == 200, response.text
 
+                    # Actualizar la contraseña almacenada
+                    datos_usuario["password"] = nueva_password
+
+                    # Comprobar la nueva versión
+                    db.refresh(datos_usuario["user"])
+
+                    assert (
+                        datos_usuario["user"].token_version
+                        == versiones_originales[nombre_rol] + 1
+                    )
+
+                    assert (
+                        datos_usuario["user"].must_change_password
+                        is False
+                    )
+
+                    # Comprobar revocación del JWT original
+                    response = client.get(
+                        "/auth/me",
+                        headers={
+                            "Authorization": (
+                                f"Bearer {datos_usuario['token_original']}"
+                            )
+                        }
+                    )
+
+                    assert response.status_code == 401, response.text
+
+                    print(f"OK: JWT original de {nombre_rol} revocado")
+
+                    # Iniciar sesión con la contraseña definitiva
+                    response = client.post(
+                        "/auth/login",
+                        json={
+                            "numero_documento": datos_usuario["documento"],
+                            "password": datos_usuario["password"]
+                        }
+                    )
+
+                    assert response.status_code == 200, response.text
+
+                    resultado_login = response.json()
+
+                    assert resultado_login["must_change_password"] is False
+                    assert resultado_login["access_token"]
+
+                    # Almacenar el nuevo JWT
+                    datos_usuario["token"] = resultado_login["access_token"]
+
+                    print(f"OK: nuevo JWT de {nombre_rol} obtenido")
+
                 print("OK: contraseñas de prueba actualizadas")
+
+                # Actualizar el JWT utilizado por el administrador
+                token_admin = usuarios["ADMIN"]["token"]
+
+                print("OK: JWT del administrador actualizado")
+
+                # Intentar crear un usuario con el JWT revocado
+                response = client.post(
+                    "/users/",
+                    headers={
+                        "Authorization": (
+                            f"Bearer {usuarios['ADMIN']['token_original']}"
+                        )
+                    },
+                    json=datos_nuevo
+                )
+
+                assert response.status_code == 401, response.text
+
+                print("OK: JWT revocado del ADMIN no permite crear usuarios")
 
 
                 # Admin crea usuario
@@ -188,6 +278,9 @@ def probar_creacion_usuarios():
 
                 assert perfil_creado is not None
                 assert perfil_creado.user.must_change_password is True
+                assert perfil_creado.user.token_version == 0
+
+                print("OK: usuario creado con versión inicial 0")
 
                 assert perfil_creado.correo == "nuevo_usuario@example.com"
                 assert perfil_creado.email_verified is False
@@ -210,6 +303,29 @@ def probar_creacion_usuarios():
                 assert response.json()["must_change_password"] is True
 
                 print("OK: contraseña temporal permite login")
+
+                # Conservar el JWT del usuario creado
+                token_usuario_creado = response.json()["access_token"]
+
+                # Comprobar que iniciar sesión no incrementa la versión
+                db.refresh(perfil_creado.user)
+
+                assert perfil_creado.user.token_version == 0
+
+                print("OK: primer login conserva la versión inicial")
+
+                # Comprobar que el JWT obtenido es válido
+                response = client.get(
+                    "/auth/me",
+                    headers={
+                        "Authorization": f"Bearer {token_usuario_creado}"
+                    }
+                )
+
+                assert response.status_code == 200, response.text
+                assert response.json()["id"] == perfil_creado.user.id
+
+                print("OK: JWT del usuario creado es válido")
 
 
                 # Documento duplicado
@@ -412,6 +528,88 @@ def probar_creacion_usuarios():
                 assert perfil_verificacion.email_verified is False
 
                 print("OK: verificación no autorizada ignorada")
+
+                # Verificar versiones de los usuarios de prueba
+                for nombre_rol, datos_usuario in usuarios.items():
+
+                    db.refresh(datos_usuario["user"])
+
+                    assert (
+                        datos_usuario["user"].token_version
+                        == versiones_originales[nombre_rol] + 1
+                    )
+
+                    # Comprobar que el JWT original sigue revocado
+                    response = client.get(
+                        "/auth/me",
+                        headers={
+                            "Authorization": (
+                                f"Bearer {datos_usuario['token_original']}"
+                            )
+                        }
+                    )
+
+                    assert response.status_code == 401, response.text
+
+                    # Comprobar que el JWT actual sigue vigente
+                    response = client.get(
+                        "/auth/me",
+                        headers={
+                            "Authorization": f"Bearer {datos_usuario['token']}"
+                        }
+                    )
+
+                    assert response.status_code == 200, response.text
+
+                    print(f"OK: {nombre_rol} conserva su versión y sesión")
+
+
+                # Verificar versiones de los usuarios creados por API
+                perfiles_creados = [
+                    perfil_creado,
+                    perfil_normalizado,
+                    perfil_verificacion
+                ]
+
+                for perfil in perfiles_creados:
+
+                    db.refresh(perfil.user)
+
+                    assert perfil.user.token_version == 0
+                    assert perfil.user.must_change_password is True
+
+                print("OK: usuarios creados por API conservan versión 0")
+
+
+                # Comprobar que el JWT del nuevo usuario sigue vigente
+                response = client.get(
+                    "/auth/me",
+                    headers={
+                        "Authorization": f"Bearer {token_usuario_creado}"
+                    }
+                )
+
+                assert response.status_code == 200, response.text
+
+                print("OK: JWT del nuevo usuario permanece vigente")
+
+
+                # Mostrar versiones finales
+                print("\nVERSIONES FINALES")
+
+                for nombre_rol, datos_usuario in usuarios.items():
+
+                    print(
+                        f"{nombre_rol}: "
+                        f"{datos_usuario['user'].token_version}"
+                    )
+
+                for perfil in perfiles_creados:
+
+                    print(
+                        f"{perfil.nombre}: "
+                        f"{perfil.user.token_version}"
+                    )
 
 
 

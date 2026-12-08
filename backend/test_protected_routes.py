@@ -66,9 +66,9 @@ def probar_rutas_protegidas():
                 headers = { "Authorization": f"Bearer {token}" }
 
 
-                # token válido
+                # Token válido
                 response = client.get(
-                    "auth/me",
+                    "/auth/me",
                     headers=headers
                 )
 
@@ -79,9 +79,13 @@ def probar_rutas_protegidas():
 
 
                 # Token alterado
-                token_alterado = token[:-1] + (
-                    "A" if token[-1] != "A" else "B"
-                )
+                header, payload, signature = token.split(".")
+
+                firma_alterada = (
+                    "A" if signature[0] != "A" else "B"
+                ) + signature[1:]
+
+                token_alterado = f"{header}.{payload}.{firma_alterada}"
 
                 response = client.get(
                     "/auth/me",
@@ -100,7 +104,8 @@ def probar_rutas_protegidas():
                         "sub": str(user.id),
                         "type": "access",
                         "iat": ahora - timedelta(hours=2),
-                        "exp": ahora - timedelta(hours=1)
+                        "exp": ahora - timedelta(hours=1),
+                        "token_version": user.token_version
                     },
                     SECRET_KEY,
                     algorithm=ALGORITHM
@@ -132,7 +137,10 @@ def probar_rutas_protegidas():
 
 
                 # usuario inexistente
-                token_inexistente = create_access_token(999999999999999)
+                token_inexistente = create_access_token(
+                    user_id=999999999999999,
+                    token_version=0
+                )
 
                 response = client.get(
                     "/auth/me",
@@ -148,7 +156,8 @@ def probar_rutas_protegidas():
                         "sub": str(user.id),
                         "type": "refresh",
                         "iat": ahora,
-                        "exp": ahora + timedelta(minutes=30)
+                        "exp": ahora + timedelta(minutes=30),
+                        "token_version": user.token_version
                     },
                     SECRET_KEY,
                     algorithm=ALGORITHM
