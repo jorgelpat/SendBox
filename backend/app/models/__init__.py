@@ -7,3 +7,5 @@ from .client import Client
 from .shipment import Shipment
 from .shipment_status_history import ShipmentStatusHistory
 from .assignment import Assignment
+from .auth_session import AuthSession
+from .refresh_token import RefreshToken

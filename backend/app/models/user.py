@@ -119,4 +119,8 @@ class User(Base):
         back_populates="assigned_by_user"
     )
 
+    auth_sessions: Mapped[list["AuthSession"]] = relationship(
+        back_populates="user",
+    )
+
 
