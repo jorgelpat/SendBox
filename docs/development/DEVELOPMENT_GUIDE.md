@@ -444,14 +444,11 @@ de la configuración efectiva del proceso.
 PowerShell permite establecer variables
 de entorno para la sesión actual.
 
-Ejemplo ilustrativo:
+Configuración habitual confirmada el 2026-12-10:
 
     $env:DB_NAME = "sendbox_test"
 
-El nombre sendbox_test es un ejemplo.
-
-Debe sustituirse por el nombre real
-de la base de datos de pruebas.
+La base permanente de pruebas es sendbox_test; la de desarrollo es sendbox. No modificar .env para alternar entre ellas.
 
 Para consultar el valor:
 
@@ -491,6 +488,22 @@ automáticamente la conexión existente.
 Si se modifica la configuración,
 puede ser necesario reiniciar
 el proceso de Python.
+
+### 8.3.1. Preparación de la base permanente
+
+La base sendbox_test ya fue creada y validada. No repetir estos
+comandos sobre la base existente. Solo para reconstrucción de una
+base nueva y vacía, desde backend y tras comprobar su inexistencia:
+
+    psql -h 127.0.0.1 -p 5432 -U postgres -d postgres -c "CREATE DATABASE sendbox_test;"
+    psql -h 127.0.0.1 -p 5432 -U postgres -d sendbox_test -X -v ON_ERROR_STOP=1 --single-transaction -f database/schema.sql
+    psql -h 127.0.0.1 -p 5432 -U postgres -d sendbox_test -X -v ON_ERROR_STOP=1 --single-transaction -f database/seed.sql
+
+Verificar $LASTEXITCODE después de cada comando y detenerse ante errores.
+Confirmar 15 tablas, 3 roles, 19 permisos y 34 asociaciones para el esquema vigente.
+Mantener la base entre sesiones; volver a configurar DB_NAME al abrir PowerShell.
+Actualizar su esquema cuando cambie el esquema de desarrollo, sin reaplicar el seed indiscriminadamente.
+Consultar TESTING.md para verificar la conexión y ejecutar las pruebas.
 
 ### 8.4. Protección de los datos
 

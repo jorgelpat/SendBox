@@ -134,7 +134,7 @@ el código correspondiente.
 | KI-022 | Cambio de rol y reincorporación | DECISIÓN PENDIENTE | P2 | PENDIENTE DE DECISIÓN |
 | KI-023 | Cancelación y reasignación de domicilios | DECISIÓN PENDIENTE | P1 | PENDIENTE DE DECISIÓN |
 | KI-024 | Consistencia de evidencias y PostgreSQL | RIESGO | P1 | ABIERTO |
-| KI-025 | Resultado actual de las pruebas | RIESGO | P0 | POR VERIFICAR |
+| KI-025 | Resultado actual de las pruebas | RIESGO | P0 | RESUELTO |
 
 Los problemas registrados corresponden
 al estado conocido durante la revisión.
@@ -183,6 +183,8 @@ Antes de ejecutar pruebas:
 - Verificar el usuario de PostgreSQL.
 - Detener la ejecución si no corresponde
   al entorno esperado.
+
+Mitigación confirmada el 2026-12-10: base permanente sendbox_test, verificación efectiva de base y usuario, y comprobación previa del nombre de base en el bloque PowerShell de regresión. No existe aún una protección centralizada en los scripts.
 
 ### Solución propuesta
 
@@ -1336,54 +1338,18 @@ entre evidencias, estados y archivos.
 
 Categoría: RIESGO.
 Prioridad: P0.
-Estado: POR VERIFICAR.
+Estado: RESUELTO.
 Fase relacionada: F05.
 
-### Descripción
+La revisión documental original no contaba con una regresión vigente.
+El 2026-12-10 se estableció una línea base en sendbox_test:
+14 scripts satisfactorios y 0 fallidos, seis bloques ORM satisfactorios,
+12 tablas operativas vacías y conteos iniciales conservados.
+HEAD de referencia: 8d3a0be; commit funcional: f8b218d.
 
-Existen 14 archivos de pruebas
-registrados en Git.
-
-Durante la documentación persistente
-se realizó una inspección estática
-de los scripts.
-
-No se ejecutaron las pruebas
-sobre el estado actual del backend.
-
-Existe una referencia histórica
-a resultados satisfactorios,
-pero no se ha confirmado
-su correspondencia con el commit
-actual de desarrollo.
-
-### Riesgo
-
-Continuar modificando autenticación
-sin conocer el comportamiento inicial
-puede dificultar la identificación
-de regresiones.
-
-### Procedimiento previsto
-
-1. Configurar la base de datos de pruebas.
-2. Verificar la conexión efectiva.
-3. Comprobar los datos iniciales.
-4. Ejecutar test_auth_sessions_orm.py.
-5. Ejecutar las pruebas relacionadas
-   con autenticación y autorización.
-6. Registrar los resultados.
-7. Identificar errores existentes.
-8. Establecer una línea base.
-
-### Criterio de resolución
-
-Existe un registro verificable
-de los resultados de las pruebas
-correspondientes al código vigente.
-
-Los fallos encontrados se registran
-individualmente cuando corresponda.
+Evidencia: salidas y confirmaciones del desarrollador (TESTING.md y SL-028).
+Se resuelve la falta de línea base, no la cobertura completa ni KI-001.
+Repetir la regresión cuando se introduzcan cambios relevantes.
 
 ## 31. Orden recomendado de resolución
 
@@ -1392,7 +1358,7 @@ individualmente cuando corresponda.
 Revisar prioritariamente:
 
 - KI-001: protección del entorno de pruebas.
-- KI-025: resultado actual de las pruebas.
+- KI-025: resuelto para la línea base del 2026-12-10; mantenerla vigente.
 
 Aplicar las medidas preventivas necesarias
 antes de ejecutar operaciones de prueba.

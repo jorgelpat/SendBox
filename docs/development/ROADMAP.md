@@ -459,6 +459,7 @@ F05-01:
 F05-02:
     Verificar los modelos ORM y ejecutar
     test_auth_sessions_orm.py.
+    Validado el 2026-12-10: seis bloques satisfactorios en sendbox_test.
 
 F05-03:
     Completar la generación segura
@@ -517,6 +518,8 @@ F05-16:
 
 F05-17:
     Ejecutar las pruebas de regresión.
+    Línea base previa a la implementación: 14/14 el 2026-12-10.
+    La regresión final de F05 sigue pendiente.
 
 F05-18:
     Actualizar la documentación
@@ -1563,40 +1566,18 @@ de archivos o líneas de código.
 
 ## 23. Próximo objetivo inmediato
 
-Fecha de referencia: 2026-12-09.
+Fecha de referencia: 2026-12-10.
+Rama: feature/backend-fastapi.
 
-Actualmente se está construyendo
-la documentación persistente de SendBox.
+Contexto persistente integrado y publicado (8d3a0be).
+Entorno sendbox_test preparado; validación ORM y regresión 14/14 confirmadas.
+Pendiente inmediato: versionar y sincronizar la actualización documental.
 
-Rama utilizada:
-
-    docs/project-context
-
-Esta actividad tiene como finalidad
-preservar el conocimiento del proyecto.
-
-Una vez completada la documentación:
-
-1. Revisar los documentos creados.
-2. Verificar su consistencia.
-3. Validar la transferencia del contexto.
-4. Registrar los cambios mediante Git.
-5. Integrar la documentación en la rama
-   de desarrollo correspondiente.
-6. Retomar feature/backend-fastapi.
-7. Revisar el estado real de autenticación.
-8. Verificar los modelos de sesiones.
-9. Ejecutar las pruebas correspondientes.
-10. Continuar el desarrollo de refresh tokens.
-
-No reiniciar el módulo de autenticación.
-
-No reconstruir funcionalidades
-que ya se encuentren implementadas.
-
-El siguiente paso técnico exacto
-debe establecerse después de revisar
-CURRENT_STATE.md y el código vigente.
+Siguiente paso técnico: 53.10, revisar los esquemas Pydantic vigentes
+para autenticación y definir el cambio mínimo para refresh tokens.
+Revisar código y decisiones antes de implementar F05-03 y siguientes.
+No reconstruir funcionalidades existentes ni eliminar token_version.
+KI-001 sigue abierto; verificar la conexión antes de ejecutar pruebas.
 
 ## 24. Aprendizaje paralelo
 

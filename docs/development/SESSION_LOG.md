@@ -110,6 +110,7 @@ continúe funcionando correctamente.
 | SL-025 | 2026-12-09 | Registro de problemas conocidos |
 | SL-026 | 2026-12-09 | Reconstrucción del historial |
 | SL-027 | 2026-12-10 | Validación del contexto persistente |
+| SL-028 | 2026-12-10 | Reanudación y línea base de pruebas |
 
 ## 5. SL-001 - Planeación inicial de SendBox
 
@@ -1784,23 +1785,42 @@ Contexto:
 
 ### Estado actual
 
-    POR VERIFICAR.
+La línea base vigente está registrada en SL-028 y TESTING.md.
+Los resultados históricos no deben sumarse como cobertura de pruebas.
 
-Los resultados anteriores
-corresponden a ejecuciones históricas.
+### SL-028 - Reanudación y línea base de pruebas
 
-No deben sumarse para establecer
-una cobertura total de pruebas.
+Fecha: 2026-12-10.
+Rama: feature/backend-fastapi.
+HEAD de referencia: 8d3a0be (documentación).
+Commit funcional: f8b218d.
+Base de pruebas: sendbox_test.
 
-No se ha comprobado que todos
-correspondan exactamente
-al mismo commit.
+Resultados reportados por el desarrollador:
 
-Antes de modificar el módulo
-de autenticación deberá establecerse
-una línea base actualizada.
+- Restauración de schema.sql: código de salida 0, 15 tablas.
+- Restauración de seed.sql: 3 roles, 19 permisos y 34 asociaciones.
+- Conexiones verificadas: sendbox_test en PowerShell externo y sendbox en VS Code.
+- test_auth_sessions_orm.py: seis bloques satisfactorios y rollback reportado.
+- Regresión: 14 scripts ejecutados, 14 satisfactorios, 0 fallidos según códigos de salida.
+- Limpieza posterior: 12 tablas operativas vacías y conteos iniciales conservados (56 registros).
 
-Consultar TESTING.md y KI-025.
+La evidencia procede de las salidas y confirmaciones del desarrollador;
+no de una ejecución independiente del asistente. No acredita cobertura
+completa, concurrencia ni igualdad exacta del contenido del seed.
+
+Actividades: pasos 53.9.V.1 a 53.9.V.4 completados.
+Se confirmó la publicación del contexto persistente en GitHub.
+Se adoptó sendbox_test como base permanente de pruebas.
+No se modificó código funcional. KI-025 resuelto; KI-001 abierto.
+
+Paso 53.9.V.5: actualización documental pendiente de revisión,
+commit, publicación y sincronización con el proyecto de ChatGPT.
+Próximo paso técnico: 53.10, revisión y construcción incremental
+de esquemas Pydantic para refresh tokens.
+
+Documentos relacionados: CURRENT_STATE.md, TESTING.md,
+DEVELOPMENT_GUIDE.md, KNOWN_ISSUES.md y ROADMAP.md.
 
 ## 33. Plantilla para futuras sesiones
 
@@ -1983,7 +2003,7 @@ Cantidad inicial de registros:
 
 Cantidad actual de registros:
 
-    27
+    28
 
 Fecha de última actualización documental:
 

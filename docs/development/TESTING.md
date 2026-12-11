@@ -227,6 +227,16 @@ La base de datos de pruebas debe disponer
 del esquema necesario y de los datos
 iniciales requeridos.
 
+Entorno permanente confirmado el 2026-12-10:
+
+- Desarrollo: sendbox.
+- Pruebas automatizadas: sendbox_test.
+- sendbox_restore_test fue un entorno temporal histórico, eliminado.
+
+Para reconstruir una base de pruebas vacía, restaurar primero
+backend/database/schema.sql y después backend/database/seed.sql.
+No repetir el seed sobre una base poblada.
+
 ### 6.2. Organización de terminales
 
 Durante el desarrollo se ha utilizado:
@@ -284,12 +294,7 @@ Activar el entorno virtual:
 
 Configurar la base de datos de pruebas:
 
-    $env:DB_NAME = "NOMBRE_REAL_BD_PRUEBAS"
-
-El nombre anterior es un marcador.
-
-Debe sustituirse por el nombre real
-de la base de datos de pruebas.
+    $env:DB_NAME = "sendbox_test"
 
 Si existen credenciales independientes,
 también deben configurarse las variables
@@ -309,7 +314,7 @@ la base de datos y el usuario efectivos.
 
 La ejecución debe detenerse si la base
 de datos no corresponde al entorno
-de pruebas esperado.
+de pruebas esperado (sendbox_test).
 
 ### 6.6. Restauración de configuración
 
@@ -1270,9 +1275,30 @@ No se ha identificado un ejecutor
 centralizado de toda la suite
 en los archivos revisados.
 
-Una ejecución automatizada de todos
-los scripts podrá incorporarse
-posteriormente.
+Se validó una ejecución conjunta mediante PowerShell externo,
+sin incorporar todavía un ejecutor versionado al repositorio.
+
+```powershell
+$database = python -c "from app.database import engine; from sqlalchemy import text; c = engine.connect(); print(c.execute(text('SELECT current_database()')).scalar()); c.close()"
+if ($LASTEXITCODE -ne 0 -or "$database".Trim() -ne "sendbox_test") {
+    throw "Conexion incorrecta: ejecucion cancelada."
+}
+$tests = Get-ChildItem -Path . -Filter "test_*.py" -File | Sort-Object Name
+if (-not $tests) { throw "No se encontraron pruebas." }
+$passed = 0
+$failed = 0
+foreach ($test in $tests) {
+    python $test.FullName
+    if ($LASTEXITCODE -eq 0) { $passed++ }
+    else { $failed++; Write-Host "ERROR: $($test.Name)" }
+}
+Write-Host "Total: $($tests.Count); OK: $passed; Fallidas: $failed"
+if ($failed -gt 0) { throw "Regresion fallida." }
+```
+
+Este ejemplo documental añade una comprobación de inventario vacío y
+un error final si hay fallos; esas dos mejoras no se han ejecutado.
+La protección no sustituye una validación centralizada dentro de las pruebas.
 
 No utilizar pytest como sustitución
 automática de la ejecución actual.
@@ -1829,6 +1855,27 @@ debe actualizarse en CURRENT_STATE.md.
 No registrar contraseñas, JWT,
 refresh tokens ni datos sensibles.
 
+### 24.1. Línea base vigente
+
+Fecha: 2026-12-10.
+Rama: feature/backend-fastapi.
+HEAD de referencia: 8d3a0be (documentación).
+Commit funcional: f8b218d.
+Base de pruebas: sendbox_test.
+
+Resultados reportados por el desarrollador:
+
+- Restauración de schema.sql: código de salida 0, 15 tablas.
+- Restauración de seed.sql: 3 roles, 19 permisos y 34 asociaciones.
+- Conexiones verificadas: sendbox_test en PowerShell externo y sendbox en VS Code.
+- test_auth_sessions_orm.py: seis bloques satisfactorios y rollback reportado.
+- Regresión: 14 scripts ejecutados, 14 satisfactorios, 0 fallidos según códigos de salida.
+- Limpieza posterior: 12 tablas operativas vacías y conteos iniciales conservados (56 registros).
+
+La evidencia procede de las salidas y confirmaciones del desarrollador;
+no de una ejecución independiente del asistente. No acredita cobertura
+completa, concurrencia ni igualdad exacta del contenido del seed.
+
 ## 25. Control de la documentación
 
 Fecha de creación: 2026-12-09.
@@ -1861,14 +1908,7 @@ Documentos relacionados:
 La revisión realizada corresponde
 a una inspección estática del código.
 
-No se ejecutaron las pruebas durante
-la elaboración de este documento.
-
-No se verificó la conexión efectiva
-con la base de datos local.
-
-No se certifica que las 14 pruebas
-se superen en su estado actual.
+Durante la elaboración original no se ejecutaron pruebas ni se verificó la conexión local. La validación posterior reportada se registra en 24.1.
 
 Los servicios, routers y modelos ORM
 completos no formaron parte del archivo

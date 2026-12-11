@@ -99,47 +99,22 @@ probada o integrada.
 
 ## 4. Estado del repositorio Git
 
-Última rama activa verificada (2026-12-09):
+Verificación del 2026-12-10:
 
-    docs/project-context
+- Rama activa: feature/backend-fastapi.
+- HEAD: 8d3a0be (contexto persistente integrado).
+- Commit funcional: f8b218d.
+- Árbol de trabajo limpio en la verificación.
+- Publicación en origin/feature/backend-fastapi confirmada por el desarrollador.
+- docs/project-context apuntaba a 8d3a0be en el log compartido.
 
-Rama de desarrollo del backend:
-
-    feature/backend-fastapi
-
-Referencia remota:
-
-    origin/feature/backend-fastapi
-
-Commit de referencia:
-
-    f8b218d
-
-Las tres referencias apuntaban
-al mismo commit durante la revisión.
-
-El último resultado de git status documentado indica:
-
-- No existen modificaciones reportadas
-  sobre archivos versionados.
-- AGENTS.md todavía no está versionado.
-- docs/ todavía no está versionado.
-- La documentación no se ha agregado
-  al área de preparación.
-- No se ha creado un commit
-  para la documentación persistente.
-
-La rama docs/project-context fue creada
-para preservar el contexto del proyecto
-sin modificar el desarrollo del backend.
-
-No realizar cambios funcionales
-innecesarios durante esta actividad.
+La actualización documental de esta sesión queda pendiente de commit.
 
 ## 5. Historial reciente de Git
 
 | Commit | Descripción |
 |---|---|
+| 8d3a0be | Incorporación del contexto persistente |
 | f8b218d | Modelos ORM de sesiones y refresh tokens |
 | 22d2cbe | Esquema PostgreSQL y script seed |
 | 8e1363f | Pruebas de revocación de JWT |
@@ -1172,6 +1147,8 @@ Existe un script que comprueba:
 - Rotación simulada.
 - Revocación simulada.
 
+La ejecución del 2026-12-10 reportó los seis bloques satisfactorios.
+
 Las operaciones se realizan
 directamente mediante los modelos.
 
@@ -1396,35 +1373,26 @@ La metodología actual utiliza:
 - Transacciones externas.
 - SAVEPOINT.
 
-Existe un resultado histórico
-de 13 comprobaciones satisfactorias
-mencionado durante el desarrollo.
+Fecha: 2026-12-10.
+Rama: feature/backend-fastapi.
+HEAD de referencia: 8d3a0be (documentación).
+Commit funcional: f8b218d.
+Base de pruebas: sendbox_test.
 
-No se ha verificado que ese resultado
-corresponda al commit actual.
+Resultados reportados por el desarrollador:
 
-La ejecución reciente de los 14 archivos
-no se ha realizado durante
-esta actividad de documentación.
+- Restauración de schema.sql: código de salida 0, 15 tablas.
+- Restauración de seed.sql: 3 roles, 19 permisos y 34 asociaciones.
+- Conexiones verificadas: sendbox_test en PowerShell externo y sendbox en VS Code.
+- test_auth_sessions_orm.py: seis bloques satisfactorios y rollback reportado.
+- Regresión: 14 scripts ejecutados, 14 satisfactorios, 0 fallidos según códigos de salida.
+- Limpieza posterior: 12 tablas operativas vacías y conteos iniciales conservados (56 registros).
 
-Estado de ejecución actual:
+La evidencia procede de las salidas y confirmaciones del desarrollador;
+no de una ejecución independiente del asistente. No acredita cobertura
+completa, concurrencia ni igualdad exacta del contenido del seed.
 
-    POR VERIFICAR
-
-También se recuperó un resultado histórico
-correspondiente a la validación de PostgreSQL:
-
-- Base original: 14 de 14 comprobaciones.
-- Base restaurada: 14 de 14 comprobaciones.
-- Total histórico: 28 de 28 satisfactorias.
-
-Estos resultados no fueron reproducidos
-durante la documentación persistente.
-
-La correspondencia exacta de todas
-las ejecuciones con el commit vigente
-permanece pendiente de verificar.
-
+Los resultados históricos se conservan en SESSION_LOG.md.
 Consultar TESTING.md.
 
 ## 28. Estado de la integración
@@ -1647,28 +1615,18 @@ No constituye un harness automatizado completo.
 
 ### Actividades pendientes
 
-- Registrar los resultados en SESSION_LOG.md.
-- Verificar el estado vigente de Git.
-- Versionar la documentación persistente.
-- Integrar la documentación en la rama de desarrollo.
+- Revisar y versionar esta actualización documental.
+- Sincronizar los documentos del proyecto de ChatGPT.
 
-El último estado de Git documentado indica
-que la documentación no está versionada.
-Debe verificarse antes de continuar.
+La integración inicial y publicación del contexto ya fueron confirmadas.
 
 ## 32. Punto exacto de reanudación
 
 ### 32.1. Actividad actual
 
-Consolidar y versionar el contexto persistente
-de SendBox después de su validación documental.
-
-El siguiente paso es completar el registro
-documental y verificar el estado vigente de Git.
-
-No se está desarrollando
-una nueva funcionalidad del backend
-durante esta actividad.
+Paso 53.9.V.5: actualizar y versionar el contexto persistente.
+Los pasos 53.9.V.1 a 53.9.V.4 están validados según los resultados reportados.
+No se modificó código funcional durante esta reanudación.
 
 ### 32.2. Último avance funcional
 
@@ -1686,6 +1644,8 @@ necesaria para continuar
 con las sesiones de autenticación.
 
 ### 32.3. Próximo objetivo técnico
+
+Paso 53.10: revisar app/schemas/auth.py y el contrato vigente de autenticación antes de definir los esquemas Pydantic para refresh tokens. Validar cada cambio antes de avanzar.
 
 Completar la implementación
 de sesiones y refresh tokens.
@@ -1721,52 +1681,19 @@ al retomar el módulo de autenticación.
 
 ### 33.1. Consolidar documentación
 
-Actividades completadas:
-
-- Redactar y guardar los doce documentos.
-- Aplicar las correcciones documentales identificadas.
-- Validar el contexto en un proyecto separado
-  dentro de la misma cuenta de ChatGPT.
-- Evaluar los resultados de las pruebas.
-
-Actividades pendientes:
-
-1. Completar el registro de validación en SESSION_LOG.md.
-2. Verificar git status, la rama activa y el commit vigente.
-3. Versionar la documentación persistente.
-4. Integrar la documentación en la rama de desarrollo.
-5. Retomar feature/backend-fastapi.
-6. Verificar el entorno de pruebas.
-7. Establecer una línea base actualizada
-   de las pruebas existentes.
-8. Continuar el desarrollo de sesiones
-   y refresh tokens.
-
-La transferencia a otra cuenta o proveedor
-queda pendiente de verificar y no bloquea
-la continuación del backend.
+Integración inicial, verificación Git, preparación de sendbox_test,
+validación ORM y regresión completadas.
+Pendiente: revisar, versionar y sincronizar esta actualización.
+La transferencia a otra cuenta o proveedor sigue pendiente y no bloquea el backend.
 
 ### 33.2. Retomar el backend
 
-1. Volver a feature/backend-fastapi.
-2. Verificar git status.
-3. Comprobar el commit vigente.
-4. Revisar las decisiones de autenticación.
-5. Configurar la base de datos de pruebas.
-6. Verificar la conexión efectiva.
-7. Ejecutar test_auth_sessions_orm.py.
-8. Comprobar las pruebas de regresión
-   relacionadas con autenticación.
-9. Identificar errores existentes.
-10. Definir el siguiente cambio mínimo.
-11. Continuar con los refresh tokens.
+1. Revisar el código vigente de autenticación y las decisiones aplicables.
+2. Continuar el paso 53.10 (esquemas Pydantic).
+3. Validar incrementalmente sobre sendbox_test.
+4. Continuar con generación segura e integración de sesiones según ROADMAP.md.
 
-La ejecución de pruebas debe realizarse
-únicamente sobre la base de datos
-correspondiente.
-
-El orden técnico definitivo
-debe adaptarse a los resultados.
+KI-001 permanece abierto; verificar la conexión antes de cada prueba.
 
 ## 34. Mantenimiento del estado actual
 
