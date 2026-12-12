@@ -249,14 +249,14 @@ el entorno virtual estaba activo.
 La carpeta app contiene:
 
 - 11 modelos ORM.
-- 13 clases de esquemas Pydantic.
+- 13 clases de esquemas Pydantic en el inventario original; actualizado el módulo de autenticación durante la ampliación de sus esquemas (recuento total pendiente de verificar).
 - 2 módulos de routers funcionales.
 - 3 módulos de servicios funcionales.
 - 2 módulos principales de seguridad.
 - 1 módulo de dependencias.
 - 1 módulo de configuración de PostgreSQL.
 
-Existen 14 archivos de pruebas
+Existen 15 archivos de pruebas
 registrados en el backend.
 
 ## 9. Estado del frontend web
@@ -416,7 +416,7 @@ requeridos por las funcionalidades.
 
 ## 13. Estado de los esquemas Pydantic
 
-Se identificaron 13 clases.
+Se identificaron 13 clases en la revisión original. La actualización de autenticación amplió los esquemas de autenticación; el inventario exacto debe contrastarse con el código vigente.
 
 ### 13.1. schemas/auth.py
 
@@ -445,6 +445,8 @@ ChangePasswordRequest contiene:
 
 La contraseña nueva debe tener
 entre 12 y 128 caracteres.
+
+Actualización de autenticación: esquemas de autenticación ampliados y validados mediante test_auth_schemas.py. La descripción anterior corresponde al contrato previo; consultar app/schemas/auth.py para los campos vigentes.
 
 ### 13.2. schemas/user.py
 
@@ -1344,10 +1346,11 @@ el flujo principal de domicilios.
 
 ## 27. Estado de las pruebas
 
-Existen 14 archivos de pruebas:
+Existen 15 archivos de pruebas:
 
 - test_auth.py.
 - test_auth_sessions_orm.py.
+- test_auth_schemas.py.
 - test_change_password.py.
 - test_create_user.py.
 - test_create_user_endpoint.py.
@@ -1373,27 +1376,19 @@ La metodología actual utiliza:
 - Transacciones externas.
 - SAVEPOINT.
 
-Fecha: 2026-12-10.
+Fecha: 2026-12-11.
 Rama: feature/backend-fastapi.
-HEAD de referencia: 8d3a0be (documentación).
-Commit funcional: f8b218d.
 Base de pruebas: sendbox_test.
 
-Resultados reportados por el desarrollador:
+Avance confirmado: actualización de esquemas Pydantic de autenticación y validación específica mediante test_auth_schemas.py.
+Regresión reportada: 15 scripts satisfactorios de 15, 0 fallidos.
+Limpieza posterior de la base de pruebas confirmada por el desarrollador.
+Versionamiento del código confirmado; identificador del commit no consignado.
+No se ejecutaron pruebas independientemente por el asistente.
+No implica implementación de generación, renovación ni revocación individual de sesiones.
+KI-001 permanece abierto.
 
-- Restauración de schema.sql: código de salida 0, 15 tablas.
-- Restauración de seed.sql: 3 roles, 19 permisos y 34 asociaciones.
-- Conexiones verificadas: sendbox_test en PowerShell externo y sendbox en VS Code.
-- test_auth_sessions_orm.py: seis bloques satisfactorios y rollback reportado.
-- Regresión: 14 scripts ejecutados, 14 satisfactorios, 0 fallidos según códigos de salida.
-- Limpieza posterior: 12 tablas operativas vacías y conteos iniciales conservados (56 registros).
-
-La evidencia procede de las salidas y confirmaciones del desarrollador;
-no de una ejecución independiente del asistente. No acredita cobertura
-completa, concurrencia ni igualdad exacta del contenido del seed.
-
-Los resultados históricos se conservan en SESSION_LOG.md.
-Consultar TESTING.md.
+La línea base anterior se conserva en SL-028. Consultar TESTING.md y SL-029.
 
 ## 28. Estado de la integración
 
@@ -1624,28 +1619,17 @@ La integración inicial y publicación del contexto ya fueron confirmadas.
 
 ### 32.1. Actividad actual
 
-Paso 53.9.V.5: actualizar y versionar el contexto persistente.
-Los pasos 53.9.V.1 a 53.9.V.4 están validados según los resultados reportados.
-No se modificó código funcional durante esta reanudación.
+Ampliación de los esquemas Pydantic de autenticación completada y código versionado según confirmación del desarrollador.
+Pendiente: revisar, versionar y sincronizar la actualización documental de los esquemas de autenticación.
 
 ### 32.2. Último avance funcional
 
-Commit:
-
-    f8b218d
-
-Descripción:
-
-    Agregar sesión de autenticación
-    y actualización de token ORM models.
-
-Este avance incorpora la base ORM
-necesaria para continuar
-con las sesiones de autenticación.
+Esquemas Pydantic de autenticación y prueba test_auth_schemas.py.
+Commit final confirmado, hash pendiente de consignar.
 
 ### 32.3. Próximo objetivo técnico
 
-Paso 53.10: revisar app/schemas/auth.py y el contrato vigente de autenticación antes de definir los esquemas Pydantic para refresh tokens. Validar cada cambio antes de avanzar.
+F05-03 (ROADMAP.md): generación segura de refresh tokens y cálculo de su hash SHA-256. Iniciar solicitando y revisando el código vigente de app/core/security.py y las decisiones aplicables. Validar el diseño antes de modificar código.
 
 Completar la implementación
 de sesiones y refresh tokens.
@@ -1689,9 +1673,9 @@ La transferencia a otra cuenta o proveedor sigue pendiente y no bloquea el backe
 ### 33.2. Retomar el backend
 
 1. Revisar el código vigente de autenticación y las decisiones aplicables.
-2. Continuar el paso 53.10 (esquemas Pydantic).
+2. Implementar la generación segura y el hashing de refresh tokens (F05-03).
 3. Validar incrementalmente sobre sendbox_test.
-4. Continuar con generación segura e integración de sesiones según ROADMAP.md.
+4. Continuar con integración de sesiones según ROADMAP.md tras validar la generación segura y el hashing de refresh tokens.
 
 KI-001 permanece abierto; verificar la conexión antes de cada prueba.
 
@@ -1734,7 +1718,7 @@ en ROADMAP.md.
 
 Fecha de creación: 2026-12-09.
 
-Última actualización documental: 2026-12-10.
+Última actualización documental: 2026-12-11.
 
 Última revisión técnica del backend: 2026-12-09.
 

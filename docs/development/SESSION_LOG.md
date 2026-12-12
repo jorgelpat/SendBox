@@ -111,6 +111,7 @@ continúe funcionando correctamente.
 | SL-026 | 2026-12-09 | Reconstrucción del historial |
 | SL-027 | 2026-12-10 | Validación del contexto persistente |
 | SL-028 | 2026-12-10 | Reanudación y línea base de pruebas |
+| SL-029 | 2026-12-11 | Esquemas Pydantic de autenticación |
 
 ## 5. SL-001 - Planeación inicial de SendBox
 
@@ -1785,7 +1786,7 @@ Contexto:
 
 ### Estado actual
 
-La línea base vigente está registrada en SL-028 y TESTING.md.
+La línea base vigente está registrada en SL-029 y TESTING.md.
 Los resultados históricos no deben sumarse como cobertura de pruebas.
 
 ### SL-028 - Reanudación y línea base de pruebas
@@ -1809,18 +1810,37 @@ La evidencia procede de las salidas y confirmaciones del desarrollador;
 no de una ejecución independiente del asistente. No acredita cobertura
 completa, concurrencia ni igualdad exacta del contenido del seed.
 
-Actividades: pasos 53.9.V.1 a 53.9.V.4 completados.
+Actividades: verificación Git, preparación del entorno de pruebas, validación ORM y regresión completadas.
 Se confirmó la publicación del contexto persistente en GitHub.
 Se adoptó sendbox_test como base permanente de pruebas.
 No se modificó código funcional. KI-025 resuelto; KI-001 abierto.
 
-Paso 53.9.V.5: actualización documental pendiente de revisión,
+Al cierre de esta sesión: actualización documental pendiente de revisión,
 commit, publicación y sincronización con el proyecto de ChatGPT.
-Próximo paso técnico: 53.10, revisión y construcción incremental
+Próximo objetivo técnico registrado en esta sesión: revisión y construcción incremental
 de esquemas Pydantic para refresh tokens.
 
 Documentos relacionados: CURRENT_STATE.md, TESTING.md,
 DEVELOPMENT_GUIDE.md, KNOWN_ISSUES.md y ROADMAP.md.
+
+### SL-029 - Esquemas Pydantic de autenticación
+
+Fecha: 2026-12-11.
+Rama: feature/backend-fastapi.
+Base de pruebas: sendbox_test.
+
+Avance confirmado: actualización de esquemas Pydantic de autenticación y validación específica mediante test_auth_schemas.py.
+Regresión reportada: 15 scripts satisfactorios de 15, 0 fallidos.
+Limpieza posterior de la base de pruebas confirmada por el desarrollador.
+Versionamiento del código confirmado; identificador del commit no consignado.
+No se ejecutaron pruebas independientemente por el asistente.
+No implica implementación de generación, renovación ni revocación individual de sesiones.
+KI-001 permanece abierto.
+
+Archivos afectados: app/schemas/auth.py y test_auth_schemas.py (rutas relativas a backend).
+La actualización documental anterior fue versionada según confirmación del desarrollador.
+Pendiente: versionar y sincronizar CURRENT_STATE.md, TESTING.md y SESSION_LOG.md actualizados.
+Próxima actividad: generación segura de refresh tokens (F05-03). Solicitar y revisar app/core/security.py y las decisiones aplicables antes de implementar.
 
 ## 33. Plantilla para futuras sesiones
 
@@ -2003,11 +2023,11 @@ Cantidad inicial de registros:
 
 Cantidad actual de registros:
 
-    28
+    29
 
 Fecha de última actualización documental:
 
-    2026-12-10
+    2026-12-11
 
 Fuentes:
 

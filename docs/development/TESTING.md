@@ -105,6 +105,7 @@ Estructura actual de referencia:
     │   └── seed.sql
     ├── requirements.txt
     ├── test_auth.py
+    ├── test_auth_schemas.py
     ├── test_auth_sessions_orm.py
     ├── test_change_password.py
     ├── test_create_user.py
@@ -119,7 +120,7 @@ Estructura actual de referencia:
     ├── test_update_user_endpoint.py
     └── test_update_user_status_endpoint.py
 
-Total de archivos de pruebas revisados: 14.
+Inventario original revisado: 14 archivos. Inventario vigente reportado: 15 scripts.
 
 El número de archivos no equivale al número
 de casos de prueba.
@@ -1034,6 +1035,10 @@ reales de refresh tokens estén implementados.
 Tampoco sustituye las pruebas de endpoints
 de renovación y cierre de sesión.
 
+### 11.15. test_auth_schemas.py
+
+Prueba específica de los esquemas Pydantic de autenticación incorporada durante la ampliación de los esquemas de autenticación. Validación satisfactoria reportada por el desarrollador. No acredita funcionamiento de endpoints de renovación. Consultar el script para el detalle exacto de casos.
+
 ## 12. Autenticación y autorización verificadas en el código
 
 El archivo app/dependencies.py contiene:
@@ -1855,7 +1860,7 @@ debe actualizarse en CURRENT_STATE.md.
 No registrar contraseñas, JWT,
 refresh tokens ni datos sensibles.
 
-### 24.1. Línea base vigente
+### 24.1. Línea base anterior (validación del entorno y modelos ORM)
 
 Fecha: 2026-12-10.
 Rama: feature/backend-fastapi.
@@ -1875,6 +1880,20 @@ Resultados reportados por el desarrollador:
 La evidencia procede de las salidas y confirmaciones del desarrollador;
 no de una ejecución independiente del asistente. No acredita cobertura
 completa, concurrencia ni igualdad exacta del contenido del seed.
+
+### 24.2. Línea base vigente (esquemas de autenticación)
+
+Fecha: 2026-12-11.
+Rama: feature/backend-fastapi.
+Base de pruebas: sendbox_test.
+
+Avance confirmado: actualización de esquemas Pydantic de autenticación y validación específica mediante test_auth_schemas.py.
+Regresión reportada: 15 scripts satisfactorios de 15, 0 fallidos.
+Limpieza posterior de la base de pruebas confirmada por el desarrollador.
+Versionamiento del código confirmado; identificador del commit no consignado.
+No se ejecutaron pruebas independientemente por el asistente.
+No implica implementación de generación, renovación ni revocación individual de sesiones.
+KI-001 permanece abierto.
 
 ## 25. Control de la documentación
 
