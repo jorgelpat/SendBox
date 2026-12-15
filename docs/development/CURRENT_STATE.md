@@ -256,7 +256,7 @@ La carpeta app contiene:
 - 1 módulo de dependencias.
 - 1 módulo de configuración de PostgreSQL.
 
-Existen 15 archivos de pruebas
+Existen 16 archivos de pruebas
 registrados en el backend.
 
 ## 9. Estado del frontend web
@@ -954,6 +954,10 @@ Funciones:
     hash_password()
     verify_password()
     generate_temporary_password()
+    generate_refresh_token()
+    hash_refresh_token(token)
+
+Las dos últimas funciones fueron implementadas y validadas según confirmación del desarrollador: secrets.token_urlsafe(32) y SHA-256 hexadecimal de 64 caracteres, respectivamente. Aún no se integran con los servicios.
 
 La configuración del algoritmo
 se obtiene mediante la recomendación
@@ -1161,8 +1165,7 @@ un servicio de autenticación completo.
 
 No se identificó código funcional para:
 
-- Generación de refresh tokens reales.
-- Hash de refresh tokens reales.
+- Almacenamiento de hashes y creación de sesiones mediante servicios.
 - Creación de sesiones durante login.
 - Asociación del access token
   con una sesión.
@@ -1346,7 +1349,7 @@ el flujo principal de domicilios.
 
 ## 27. Estado de las pruebas
 
-Existen 15 archivos de pruebas:
+Existen 16 archivos de pruebas:
 
 - test_auth.py.
 - test_auth_sessions_orm.py.
@@ -1358,6 +1361,7 @@ Existen 15 archivos de pruebas:
 - test_orm.py.
 - test_password_required.py.
 - test_protected_routes.py.
+- test_refresh_token_security.py.
 - test_reset_user_password_endpoint.py.
 - test_roles.py.
 - test_token_revocation.py.
@@ -1376,19 +1380,22 @@ La metodología actual utiliza:
 - Transacciones externas.
 - SAVEPOINT.
 
-Fecha: 2026-12-11.
+Fecha de consolidación: 2026-12-15.
 Rama: feature/backend-fastapi.
 Base de pruebas: sendbox_test.
 
-Avance confirmado: actualización de esquemas Pydantic de autenticación y validación específica mediante test_auth_schemas.py.
-Regresión reportada: 15 scripts satisfactorios de 15, 0 fallidos.
-Limpieza posterior de la base de pruebas confirmada por el desarrollador.
-Versionamiento del código confirmado; identificador del commit no consignado.
-No se ejecutaron pruebas independientemente por el asistente.
-No implica implementación de generación, renovación ni revocación individual de sesiones.
-KI-001 permanece abierto.
+Generación y hashing de refresh tokens implementados en app/core/security.py:
+- generate_refresh_token(): secrets.token_urlsafe(32), 256 bits aleatorios, 43 caracteres URL-safe.
+- hash_refresh_token(token): SHA-256 de los bytes UTF-8, 64 caracteres hexadecimales en minúsculas.
+- Funciones de contraseñas existentes conservadas; sin dependencias nuevas ni cambios de base de datos.
+- Compilación sintáctica y seis bloques de test_refresh_token_security.py satisfactorios según confirmación del desarrollador.
+- Regresión: 16 scripts satisfactorios de 16, 0 fallidos.
+- Conexión a sendbox_test, 12 tablas operativas vacías y conteos iniciales 3 roles, 19 permisos y 34 asociaciones confirmados.
+- Commit y publicación del código confirmados por el desarrollador; hash no consignado.
 
-La línea base anterior se conserva en SL-028. Consultar TESTING.md y SL-029.
+No hubo ejecución independiente por el asistente. La muestra de 1.000 tokens y hashes sin duplicados no demuestra seguridad criptográfica ni ausencia absoluta de colisiones. No se ha integrado la persistencia, creación de sesiones, renovación ni revocación individual. KI-001 sigue abierto.
+
+Líneas base anteriores: SL-028 y SL-029. Consultar TESTING.md y SL-030.
 
 ## 28. Estado de la integración
 
@@ -1619,17 +1626,15 @@ La integración inicial y publicación del contexto ya fueron confirmadas.
 
 ### 32.1. Actividad actual
 
-Ampliación de los esquemas Pydantic de autenticación completada y código versionado según confirmación del desarrollador.
-Pendiente: revisar, versionar y sincronizar la actualización documental de los esquemas de autenticación.
+F05-03 completado, pruebas y versionamiento del código confirmados. Pendiente: versionar y sincronizar esta actualización documental.
 
 ### 32.2. Último avance funcional
 
-Esquemas Pydantic de autenticación y prueba test_auth_schemas.py.
-Commit final confirmado, hash pendiente de consignar.
+Generación segura y hashing de refresh tokens; test_refresh_token_security.py. Commit confirmado, hash pendiente de consignar.
 
 ### 32.3. Próximo objetivo técnico
 
-F05-03 (ROADMAP.md): generación segura de refresh tokens y cálculo de su hash SHA-256. Iniciar solicitando y revisando el código vigente de app/core/security.py y las decisiones aplicables. Validar el diseño antes de modificar código.
+F05-04: almacenamiento de hashes y creación de sesiones. Solicitar y revisar el código vigente del servicio de autenticación, modelos de sesión y refresh token y decisiones aplicables; definir responsabilidades y transacciones antes de implementar. La integración con login corresponde a F05-05.
 
 Completar la implementación
 de sesiones y refresh tokens.
@@ -1673,9 +1678,9 @@ La transferencia a otra cuenta o proveedor sigue pendiente y no bloquea el backe
 ### 33.2. Retomar el backend
 
 1. Revisar el código vigente de autenticación y las decisiones aplicables.
-2. Implementar la generación segura y el hashing de refresh tokens (F05-03).
+2. Implementar almacenamiento de hashes y creación de sesiones (F05-04).
 3. Validar incrementalmente sobre sendbox_test.
-4. Continuar con integración de sesiones según ROADMAP.md tras validar la generación segura y el hashing de refresh tokens.
+4. Continuar con integración en login (F05-05) según ROADMAP.md.
 
 KI-001 permanece abierto; verificar la conexión antes de cada prueba.
 
@@ -1718,7 +1723,7 @@ en ROADMAP.md.
 
 Fecha de creación: 2026-12-09.
 
-Última actualización documental: 2026-12-11.
+Última actualización documental: 2026-12-15.
 
 Última revisión técnica del backend: 2026-12-09.
 

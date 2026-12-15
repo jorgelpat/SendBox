@@ -464,6 +464,7 @@ F05-02:
 F05-03:
     Completar la generación segura
     de refresh tokens.
+    Completado: generación y hashing SHA-256, seis bloques específicos y regresión 16/16 confirmados (SL-030).
 
 F05-04:
     Completar el almacenamiento de hashes
@@ -1566,16 +1567,12 @@ de archivos o líneas de código.
 
 ## 23. Próximo objetivo inmediato
 
-Fecha de referencia: 2026-12-10.
+Fecha de referencia: 2026-12-15.
 Rama: feature/backend-fastapi.
 
-Contexto persistente integrado y publicado (8d3a0be).
-Entorno sendbox_test preparado; validación ORM y regresión 14/14 confirmadas.
-Pendiente inmediato: versionar y sincronizar la actualización documental.
+F05-03 completado; esquemas de autenticación y funciones de generación y hashing implementados. Regresión 16/16 en sendbox_test y versionamiento del código confirmados. Pendiente versionar y sincronizar esta actualización documental.
 
-Siguiente paso técnico: 53.10, revisar los esquemas Pydantic vigentes
-para autenticación y definir el cambio mínimo para refresh tokens.
-Revisar código y decisiones antes de implementar F05-03 y siguientes.
+F05-04: almacenamiento de hashes y creación de sesiones. Solicitar y revisar el código vigente del servicio de autenticación, modelos de sesión y refresh token y decisiones aplicables; definir responsabilidades y transacciones antes de implementar. La integración con login corresponde a F05-05.
 No reconstruir funcionalidades existentes ni eliminar token_version.
 KI-001 sigue abierto; verificar la conexión antes de ejecutar pruebas.
 

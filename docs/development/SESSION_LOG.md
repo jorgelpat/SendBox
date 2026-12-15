@@ -112,6 +112,7 @@ continúe funcionando correctamente.
 | SL-027 | 2026-12-10 | Validación del contexto persistente |
 | SL-028 | 2026-12-10 | Reanudación y línea base de pruebas |
 | SL-029 | 2026-12-11 | Esquemas Pydantic de autenticación |
+| SL-030 | 2026-12-15 | Generación y hashing de refresh tokens |
 
 ## 5. SL-001 - Planeación inicial de SendBox
 
@@ -1786,7 +1787,7 @@ Contexto:
 
 ### Estado actual
 
-La línea base vigente está registrada en SL-029 y TESTING.md.
+La línea base vigente está registrada en SL-030 y TESTING.md.
 Los resultados históricos no deben sumarse como cobertura de pruebas.
 
 ### SL-028 - Reanudación y línea base de pruebas
@@ -1841,6 +1842,27 @@ Archivos afectados: app/schemas/auth.py y test_auth_schemas.py (rutas relativas 
 La actualización documental anterior fue versionada según confirmación del desarrollador.
 Pendiente: versionar y sincronizar CURRENT_STATE.md, TESTING.md y SESSION_LOG.md actualizados.
 Próxima actividad: generación segura de refresh tokens (F05-03). Solicitar y revisar app/core/security.py y las decisiones aplicables antes de implementar.
+
+### SL-030 - Generación y hashing de refresh tokens
+
+Fecha de consolidación: 2026-12-15.
+Rama: feature/backend-fastapi.
+Base de pruebas: sendbox_test.
+
+Generación y hashing de refresh tokens implementados en app/core/security.py:
+- generate_refresh_token(): secrets.token_urlsafe(32), 256 bits aleatorios, 43 caracteres URL-safe.
+- hash_refresh_token(token): SHA-256 de los bytes UTF-8, 64 caracteres hexadecimales en minúsculas.
+- Funciones de contraseñas existentes conservadas; sin dependencias nuevas ni cambios de base de datos.
+- Compilación sintáctica y seis bloques de test_refresh_token_security.py satisfactorios según confirmación del desarrollador.
+- Regresión: 16 scripts satisfactorios de 16, 0 fallidos.
+- Conexión a sendbox_test, 12 tablas operativas vacías y conteos iniciales 3 roles, 19 permisos y 34 asociaciones confirmados.
+- Commit y publicación del código confirmados por el desarrollador; hash no consignado.
+
+No hubo ejecución independiente por el asistente. La muestra de 1.000 tokens y hashes sin duplicados no demuestra seguridad criptográfica ni ausencia absoluta de colisiones. No se ha integrado la persistencia, creación de sesiones, renovación ni revocación individual. KI-001 sigue abierto.
+
+Archivos afectados: app/core/security.py y test_refresh_token_security.py (relativos a backend). La documentación de SL-029 fue versionada y sincronizada según confirmación del desarrollador.
+Pendiente: versionar y sincronizar CURRENT_STATE.md, TESTING.md, SESSION_LOG.md y ROADMAP.md.
+Próxima actividad: F05-04: almacenamiento de hashes y creación de sesiones. Solicitar y revisar el código vigente del servicio de autenticación, modelos de sesión y refresh token y decisiones aplicables; definir responsabilidades y transacciones antes de implementar. La integración con login corresponde a F05-05.
 
 ## 33. Plantilla para futuras sesiones
 

@@ -114,13 +114,14 @@ Estructura actual de referencia:
     ├── test_orm.py
     ├── test_password_required.py
     ├── test_protected_routes.py
+    ├── test_refresh_token_security.py
     ├── test_reset_user_password_endpoint.py
     ├── test_roles.py
     ├── test_token_revocation.py
     ├── test_update_user_endpoint.py
     └── test_update_user_status_endpoint.py
 
-Inventario original revisado: 14 archivos. Inventario vigente reportado: 15 scripts.
+Inventario original revisado: 14 archivos. Inventario vigente reportado: 16 scripts.
 
 El número de archivos no equivale al número
 de casos de prueba.
@@ -1039,6 +1040,10 @@ de renovación y cierre de sesión.
 
 Prueba específica de los esquemas Pydantic de autenticación incorporada durante la ampliación de los esquemas de autenticación. Validación satisfactoria reportada por el desarrollador. No acredita funcionamiento de endpoints de renovación. Consultar el script para el detalle exacto de casos.
 
+### 11.16. test_refresh_token_security.py
+
+Prueba unitaria independiente, sin PostgreSQL ni endpoints. Seis bloques: formato del token, 1.000 tokens distintos, formato del hash, determinismo, 1.000 hashes distintos y vector SHA-256 conocido de "abc". Los seis bloques fueron satisfactorios según confirmación del desarrollador. No se imprimen tokens. La prueba no demuestra entropía ni resistencia criptográfica por sí sola.
+
 ## 12. Autenticación y autorización verificadas en el código
 
 El archivo app/dependencies.py contiene:
@@ -1881,7 +1886,7 @@ La evidencia procede de las salidas y confirmaciones del desarrollador;
 no de una ejecución independiente del asistente. No acredita cobertura
 completa, concurrencia ni igualdad exacta del contenido del seed.
 
-### 24.2. Línea base vigente (esquemas de autenticación)
+### 24.2. Línea base anterior (esquemas de autenticación)
 
 Fecha: 2026-12-11.
 Rama: feature/backend-fastapi.
@@ -1894,6 +1899,23 @@ Versionamiento del código confirmado; identificador del commit no consignado.
 No se ejecutaron pruebas independientemente por el asistente.
 No implica implementación de generación, renovación ni revocación individual de sesiones.
 KI-001 permanece abierto.
+
+### 24.3. Línea base vigente (generación y hashing de refresh tokens)
+
+Fecha de consolidación: 2026-12-15.
+Rama: feature/backend-fastapi.
+Base de pruebas: sendbox_test.
+
+Generación y hashing de refresh tokens implementados en app/core/security.py:
+- generate_refresh_token(): secrets.token_urlsafe(32), 256 bits aleatorios, 43 caracteres URL-safe.
+- hash_refresh_token(token): SHA-256 de los bytes UTF-8, 64 caracteres hexadecimales en minúsculas.
+- Funciones de contraseñas existentes conservadas; sin dependencias nuevas ni cambios de base de datos.
+- Compilación sintáctica y seis bloques de test_refresh_token_security.py satisfactorios según confirmación del desarrollador.
+- Regresión: 16 scripts satisfactorios de 16, 0 fallidos.
+- Conexión a sendbox_test, 12 tablas operativas vacías y conteos iniciales 3 roles, 19 permisos y 34 asociaciones confirmados.
+- Commit y publicación del código confirmados por el desarrollador; hash no consignado.
+
+No hubo ejecución independiente por el asistente. La muestra de 1.000 tokens y hashes sin duplicados no demuestra seguridad criptográfica ni ausencia absoluta de colisiones. No se ha integrado la persistencia, creación de sesiones, renovación ni revocación individual. KI-001 sigue abierto.
 
 ## 25. Control de la documentación
 
