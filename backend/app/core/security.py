@@ -1,5 +1,6 @@
 import secrets
 import string
+import hashlib
 
 from pwdlib import PasswordHash
 
@@ -34,5 +35,13 @@ def generate_temporary_password(length: int = 16) -> str:
         for _ in range(length)
     )
 
+# Generar un refresh token criptográficamente seguro
+def generate_refresh_token() -> str:
+    return secrets.token_urlsafe(32)
 
+# Generar el hash SHA-256 de un refresh token
+def hash_refresh_token(token: str) -> str:
+    return hashlib.sha256(
+        token.encode("utf-8")
+    ).hexdigest()
 
