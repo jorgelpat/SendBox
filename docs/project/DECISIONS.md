@@ -1053,8 +1053,11 @@ Se contempla:
 
 Los modelos ORM han sido incorporados.
 
-La implementación completa de servicios,
-endpoints y pruebas permanece en desarrollo.
+Precisión aprobada el 2026-12-16 (SL-031): separar la creación y futura gestión de sesiones en app/services/auth_session_service.py, en lugar de ampliar auth_service.py. Se elige por separación de responsabilidades, sin duplicar las funciones criptográficas ni los modelos existentes.
+
+Contrato aprobado: create_auth_session(db, user) retorna (AuthSession, str con el token original). Comprueba usuario existente, activo, versión autenticada vigente y cambio de contraseña cumplido bajo bloqueo del usuario. Persiste el hash y la sesión de siete días en una misma transacción, mediante flush; el invocador conserva la versión autenticada y realiza commit o rollback. La implementación de F05-04 y sus pruebas fueron confirmadas por el desarrollador.
+
+La integración con login, asociación sid, renovación, rotación, revocación y pruebas restantes permanece en desarrollo.
 
 ### ADR-037. Rotación de refresh tokens
 

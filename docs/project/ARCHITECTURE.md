@@ -448,12 +448,13 @@ Al momento de redactar este documento:
   ha sido incorporado.
 - Los modelos ORM correspondientes han sido incorporados
   según el commit f8b218d.
+- Generación y hashing SHA-256 de refresh tokens implementados en core/security.py (SL-030).
+- Servicio independiente services/auth_session_service.py implementado (SL-031): create_auth_session crea la sesión de siete días y el primer registro de hash en la misma transacción. Reutiliza los modelos y funciones criptográficas; el invocador realiza commit o rollback. Ocho bloques específicos y regresión de 17 scripts confirmados por el desarrollador. La integración con login, sid, renovación y revocación individual siguen pendientes.
 
 La existencia de las tablas y modelos ORM no implica
 que el flujo completo de refresh tokens esté terminado.
 
-Los servicios, endpoints, rotación y pruebas asociados
-deben verificarse antes de declararlos implementados.
+Los servicios y pruebas aún pendientes, endpoints y rotación deben verificarse antes de declararlos implementados.
 
 El desarrollo del flujo completo de refresh tokens
 se encuentra actualmente en progreso.

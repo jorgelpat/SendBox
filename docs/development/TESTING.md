@@ -106,6 +106,7 @@ Estructura actual de referencia:
     ├── requirements.txt
     ├── test_auth.py
     ├── test_auth_schemas.py
+    ├── test_auth_session_service.py
     ├── test_auth_sessions_orm.py
     ├── test_change_password.py
     ├── test_create_user.py
@@ -121,7 +122,7 @@ Estructura actual de referencia:
     ├── test_update_user_endpoint.py
     └── test_update_user_status_endpoint.py
 
-Inventario original revisado: 14 archivos. Inventario vigente reportado: 16 scripts.
+Inventario original revisado: 14 archivos. Inventario vigente reportado: 17 scripts.
 
 El número de archivos no equivale al número
 de casos de prueba.
@@ -1044,6 +1045,23 @@ Prueba específica de los esquemas Pydantic de autenticación incorporada durant
 
 Prueba unitaria independiente, sin PostgreSQL ni endpoints. Seis bloques: formato del token, 1.000 tokens distintos, formato del hash, determinismo, 1.000 hashes distintos y vector SHA-256 conocido de "abc". Los seis bloques fueron satisfactorios según confirmación del desarrollador. No se imprimen tokens. La prueba no demuestra entropía ni resistencia criptográfica por sí sola.
 
+### 11.17. test_auth_session_service.py
+
+Prueba de integración del servicio real create_auth_session() con PostgreSQL. Usa transacción externa, Session con join_transaction_mode="create_savepoint", expire_on_commit=False, datos ficticios únicos mediante uuid4 y conteos filtrados por usuario. Comprueba current_database() == "sendbox_test" antes de modificar datos; no sustituye la verificación externa ni resuelve KI-001.
+
+Ocho bloques confirmados:
+
+1. Creación de sesión y asociación al usuario y versión vigentes.
+2. Persistencia exclusiva del hash del token y un registro inicial sin uso.
+3. Duración de siete días y referencia temporal común.
+4. Sesiones múltiples independientes.
+5. Rechazo de usuario inactivo.
+6. Rechazo de cambio obligatorio de contraseña.
+7. Versión desactualizada, simulada por UPDATE SQL sin refrescar el objeto ORM.
+8. Atomicidad: unittest.mock.patch fuerza un token repetido, PostgreSQL rechaza uq_refresh_tokens_hash, rollback revierte la sesión incompleta y conserva las sesiones previas dentro de la transacción externa.
+
+El rollback externo limpia los registros de prueba. El desarrollador confirmó los ocho bloques, código de salida 0 y cuatro tablas afectadas vacías. No prueba concurrencia real, usuario inexistente ni integración HTTP. No se instalaron dependencias adicionales.
+
 ## 12. Autenticación y autorización verificadas en el código
 
 El archivo app/dependencies.py contiene:
@@ -1900,7 +1918,7 @@ No se ejecutaron pruebas independientemente por el asistente.
 No implica implementación de generación, renovación ni revocación individual de sesiones.
 KI-001 permanece abierto.
 
-### 24.3. Línea base vigente (generación y hashing de refresh tokens)
+### 24.3. Línea base anterior (generación y hashing de refresh tokens)
 
 Fecha de consolidación: 2026-12-15.
 Rama: feature/backend-fastapi.
@@ -1916,6 +1934,22 @@ Generación y hashing de refresh tokens implementados en app/core/security.py:
 - Commit y publicación del código confirmados por el desarrollador; hash no consignado.
 
 No hubo ejecución independiente por el asistente. La muestra de 1.000 tokens y hashes sin duplicados no demuestra seguridad criptográfica ni ausencia absoluta de colisiones. No se ha integrado la persistencia, creación de sesiones, renovación ni revocación individual. KI-001 sigue abierto.
+
+### 24.4. Línea base vigente (creación de sesiones)
+
+Fecha de consolidación: 2026-12-16.
+Rama: feature/backend-fastapi.
+Base de pruebas: sendbox_test.
+
+- F05-04: servicio independiente app/services/auth_session_service.py implementado; create_auth_session(db, user) retorna (AuthSession, refresh_token original).
+- Recupera el usuario bajo bloqueo FOR UPDATE y populate_existing=True; verifica existencia, estado activo, token_version original y ausencia de cambio obligatorio de contraseña.
+- Crea una sesión con duración absoluta de siete días, fechas UTC y revoked_at nulo; almacena únicamente el hash SHA-256 del token, asociado a la sesión y con used_at nulo.
+- Ejecuta dos flush dentro de una misma transacción; commit y rollback corresponden al invocador. Sin cambios de esquema ni dependencias nuevas.
+- test_auth_session_service.py: sintaxis e importación del servicio confirmadas, ocho bloques satisfactorios, código de salida 0, rollback externo y cuatro tablas afectadas vacías.
+- Regresión: 17 scripts satisfactorios de 17, 0 fallidos; 12 tablas operativas vacías y conteos iniciales 3 roles, 19 permisos y 34 asociaciones conservados.
+- Commit y publicación del código confirmados por el desarrollador; hash no consignado.
+
+Resultados basados en confirmaciones del desarrollador, no en ejecución independiente del asistente. Pendientes: integración con login, sid, renovación, rotación y revocación individual; prueba de usuario inexistente y concurrencia real. KI-001 permanece abierto; el nuevo script comprueba current_database() antes de modificar datos.
 
 ## 25. Control de la documentación
 

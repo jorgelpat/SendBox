@@ -108,7 +108,7 @@ Verificación del 2026-12-10:
 - Publicación en origin/feature/backend-fastapi confirmada por el desarrollador.
 - docs/project-context apuntaba a 8d3a0be en el log compartido.
 
-La actualización documental de esta sesión queda pendiente de commit.
+Verificación histórica del 2026-12-10. Versionamiento y publicación posteriores de F05-04 confirmados por el desarrollador; hash del nuevo commit no consignado. Esta actualización documental queda pendiente de commit y sincronización.
 
 ## 5. Historial reciente de Git
 
@@ -239,6 +239,7 @@ el entorno virtual estaba activo.
     │       ├── __init__.py
     │       ├── assignment_service.py
     │       ├── auth_service.py
+    │       ├── auth_session_service.py
     │       └── user_service.py
     ├── database/
     │   ├── schema.sql
@@ -251,12 +252,12 @@ La carpeta app contiene:
 - 11 modelos ORM.
 - 13 clases de esquemas Pydantic en el inventario original; actualizado el módulo de autenticación durante la ampliación de sus esquemas (recuento total pendiente de verificar).
 - 2 módulos de routers funcionales.
-- 3 módulos de servicios funcionales.
+- 4 módulos de servicios funcionales.
 - 2 módulos principales de seguridad.
 - 1 módulo de dependencias.
 - 1 módulo de configuración de PostgreSQL.
 
-Existen 16 archivos de pruebas
+Existen 17 archivos de pruebas
 registrados en el backend.
 
 ## 9. Estado del frontend web
@@ -720,6 +721,14 @@ No implementa todavía:
 Debe reutilizarse cuando corresponda
 durante el desarrollo operativo.
 
+### 15.4. auth_session_service.py
+
+Función existente:
+
+    create_auth_session(db, user) -> tuple[AuthSession, str]
+
+Servicio independiente de authenticate_user y change_password. Conserva el identificador y token_version del usuario autenticado antes de recuperar su registro bajo bloqueo. Rechaza usuario inexistente, inactivo o con versión distinta mediante SesionUsuarioInvalidaError, y cambio obligatorio mediante CambioPasswordObligatorioError. Crea AuthSession y RefreshToken con una referencia temporal UTC, duración de siete días (REFRESH_SESSION_DURATION_DAYS) y dos flush; no ejecuta commit ni rollback. Retorna la sesión y el token original; persiste únicamente su hash. Validado mediante test_auth_session_service.py según SL-031. Requiere que el invocador conserve la versión autenticada hasta la creación y confirme o revierta la transacción. Todavía no está conectado al login.
+
 ## 16. Estado de la administración de usuarios
 
 Estado: IMPLEMENTADA.
@@ -957,7 +966,7 @@ Funciones:
     generate_refresh_token()
     hash_refresh_token(token)
 
-Las dos últimas funciones fueron implementadas y validadas según confirmación del desarrollador: secrets.token_urlsafe(32) y SHA-256 hexadecimal de 64 caracteres, respectivamente. Aún no se integran con los servicios.
+Las dos últimas funciones fueron implementadas y validadas según confirmación del desarrollador: secrets.token_urlsafe(32) y SHA-256 hexadecimal de 64 caracteres, respectivamente. Se reutilizan desde create_auth_session() para almacenar el hash del primer refresh token; aún no se integran con el endpoint de login.
 
 La configuración del algoritmo
 se obtiene mediante la recomendación
@@ -1104,6 +1113,8 @@ Componentes existentes:
     app/models/auth_session.py
     app/models/refresh_token.py
     test_auth_sessions_orm.py
+    app/services/auth_session_service.py
+    test_auth_session_service.py
 
 Tablas existentes en el esquema:
 
@@ -1161,11 +1172,13 @@ directamente mediante los modelos.
 No representan todavía
 un servicio de autenticación completo.
 
-### 21.4. Componentes pendientes
+### 21.4. Servicio de creación de sesiones
 
-No se identificó código funcional para:
+F05-04 implementado y validado según SL-031. Consultar el inventario de servicios y TESTING.md. La creación de sesiones y el almacenamiento del primer hash funcionan a nivel de servicio; no se modifica el flujo HTTP existente.
 
-- Almacenamiento de hashes y creación de sesiones mediante servicios.
+### 21.5. Componentes pendientes
+
+Pendientes de implementación:
 - Creación de sesiones durante login.
 - Asociación del access token
   con una sesión.
@@ -1177,10 +1190,7 @@ No se identificó código funcional para:
 - Validación de sesión durante
   solicitudes autenticadas.
 
-La duración de siete días
-y las demás condiciones diseñadas
-deben incorporarse conforme
-a las decisiones del proyecto.
+La duración absoluta de siete días se aplica en create_auth_session(). Las demás condiciones diseñadas deben incorporarse conforme a las decisiones del proyecto.
 
 No se debe reconstruir la base ORM
 sin identificar una necesidad.
@@ -1349,10 +1359,11 @@ el flujo principal de domicilios.
 
 ## 27. Estado de las pruebas
 
-Existen 16 archivos de pruebas:
+Existen 17 archivos de pruebas:
 
 - test_auth.py.
 - test_auth_sessions_orm.py.
+- test_auth_session_service.py.
 - test_auth_schemas.py.
 - test_change_password.py.
 - test_create_user.py.
@@ -1380,22 +1391,21 @@ La metodología actual utiliza:
 - Transacciones externas.
 - SAVEPOINT.
 
-Fecha de consolidación: 2026-12-15.
+Fecha de consolidación: 2026-12-16.
 Rama: feature/backend-fastapi.
 Base de pruebas: sendbox_test.
 
-Generación y hashing de refresh tokens implementados en app/core/security.py:
-- generate_refresh_token(): secrets.token_urlsafe(32), 256 bits aleatorios, 43 caracteres URL-safe.
-- hash_refresh_token(token): SHA-256 de los bytes UTF-8, 64 caracteres hexadecimales en minúsculas.
-- Funciones de contraseñas existentes conservadas; sin dependencias nuevas ni cambios de base de datos.
-- Compilación sintáctica y seis bloques de test_refresh_token_security.py satisfactorios según confirmación del desarrollador.
-- Regresión: 16 scripts satisfactorios de 16, 0 fallidos.
-- Conexión a sendbox_test, 12 tablas operativas vacías y conteos iniciales 3 roles, 19 permisos y 34 asociaciones confirmados.
+- F05-04: servicio independiente app/services/auth_session_service.py implementado; create_auth_session(db, user) retorna (AuthSession, refresh_token original).
+- Recupera el usuario bajo bloqueo FOR UPDATE y populate_existing=True; verifica existencia, estado activo, token_version original y ausencia de cambio obligatorio de contraseña.
+- Crea una sesión con duración absoluta de siete días, fechas UTC y revoked_at nulo; almacena únicamente el hash SHA-256 del token, asociado a la sesión y con used_at nulo.
+- Ejecuta dos flush dentro de una misma transacción; commit y rollback corresponden al invocador. Sin cambios de esquema ni dependencias nuevas.
+- test_auth_session_service.py: sintaxis e importación del servicio confirmadas, ocho bloques satisfactorios, código de salida 0, rollback externo y cuatro tablas afectadas vacías.
+- Regresión: 17 scripts satisfactorios de 17, 0 fallidos; 12 tablas operativas vacías y conteos iniciales 3 roles, 19 permisos y 34 asociaciones conservados.
 - Commit y publicación del código confirmados por el desarrollador; hash no consignado.
 
-No hubo ejecución independiente por el asistente. La muestra de 1.000 tokens y hashes sin duplicados no demuestra seguridad criptográfica ni ausencia absoluta de colisiones. No se ha integrado la persistencia, creación de sesiones, renovación ni revocación individual. KI-001 sigue abierto.
+Resultados basados en confirmaciones del desarrollador, no en ejecución independiente del asistente. Pendientes: integración con login, sid, renovación, rotación y revocación individual; prueba de usuario inexistente y concurrencia real. KI-001 permanece abierto; el nuevo script comprueba current_database() antes de modificar datos.
 
-Líneas base anteriores: SL-028 y SL-029. Consultar TESTING.md y SL-030.
+Líneas base anteriores: SL-028, SL-029 y SL-030. Consultar TESTING.md y SL-031.
 
 ## 28. Estado de la integración
 
@@ -1626,15 +1636,15 @@ La integración inicial y publicación del contexto ya fueron confirmadas.
 
 ### 32.1. Actividad actual
 
-F05-03 completado, pruebas y versionamiento del código confirmados. Pendiente: versionar y sincronizar esta actualización documental.
+F05-04 completado técnicamente, pruebas y versionamiento del código confirmados. Pendiente: versionar y sincronizar esta actualización documental.
 
 ### 32.2. Último avance funcional
 
-Generación segura y hashing de refresh tokens; test_refresh_token_security.py. Commit confirmado, hash pendiente de consignar.
+Creación segura de sesiones y almacenamiento del primer hash mediante auth_session_service.py; test_auth_session_service.py. Commit confirmado, hash pendiente de consignar.
 
 ### 32.3. Próximo objetivo técnico
 
-F05-04: almacenamiento de hashes y creación de sesiones. Solicitar y revisar el código vigente del servicio de autenticación, modelos de sesión y refresh token y decisiones aplicables; definir responsabilidades y transacciones antes de implementar. La integración con login corresponde a F05-05.
+F05-05: integrar la creación de sesiones con el inicio de sesión. Solicitar y revisar el código vigente de app/routers/auth.py, app/services/auth_service.py, app/services/auth_session_service.py, app/schemas/auth.py y app/core/jwt.py; conservar el flujo restringido de cambio obligatorio de contraseña, definir commit/rollback y comprobar que la versión autenticada no se sobrescriba antes de crear la sesión. La asociación del access token mediante sid corresponde a F05-06.
 
 Completar la implementación
 de sesiones y refresh tokens.
@@ -1657,10 +1667,12 @@ sin una necesidad justificada.
     app/core/jwt.py
     app/dependencies.py
     app/services/auth_service.py
+    app/services/auth_session_service.py
     app/services/user_service.py
     app/routers/auth.py
     app/schemas/auth.py
     test_auth_sessions_orm.py
+    test_auth_session_service.py
     test_token_revocation.py
 
 Estos archivos deben revisarse
@@ -1678,9 +1690,9 @@ La transferencia a otra cuenta o proveedor sigue pendiente y no bloquea el backe
 ### 33.2. Retomar el backend
 
 1. Revisar el código vigente de autenticación y las decisiones aplicables.
-2. Implementar almacenamiento de hashes y creación de sesiones (F05-04).
+2. Integrar creación de sesiones con login (F05-05), conservando el flujo restringido.
 3. Validar incrementalmente sobre sendbox_test.
-4. Continuar con integración en login (F05-05) según ROADMAP.md.
+4. Continuar con asociación del access token a la sesión (F05-06) según ROADMAP.md.
 
 KI-001 permanece abierto; verificar la conexión antes de cada prueba.
 

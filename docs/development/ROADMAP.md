@@ -469,6 +469,7 @@ F05-03:
 F05-04:
     Completar el almacenamiento de hashes
     y la creación de sesiones.
+    Completado técnicamente: servicio independiente, ocho bloques específicos y regresión 17/17 confirmados (SL-031); pendiente sincronización documental.
 
 F05-05:
     Integrar la creación de sesiones
@@ -1567,12 +1568,12 @@ de archivos o líneas de código.
 
 ## 23. Próximo objetivo inmediato
 
-Fecha de referencia: 2026-12-15.
+Fecha de referencia: 2026-12-16.
 Rama: feature/backend-fastapi.
 
-F05-03 completado; esquemas de autenticación y funciones de generación y hashing implementados. Regresión 16/16 en sendbox_test y versionamiento del código confirmados. Pendiente versionar y sincronizar esta actualización documental.
+F05-04 completado técnicamente; servicio de creación de sesiones y almacenamiento del hash implementado. Regresión 17/17 en sendbox_test y versionamiento del código confirmados. Pendiente versionar y sincronizar esta actualización documental.
 
-F05-04: almacenamiento de hashes y creación de sesiones. Solicitar y revisar el código vigente del servicio de autenticación, modelos de sesión y refresh token y decisiones aplicables; definir responsabilidades y transacciones antes de implementar. La integración con login corresponde a F05-05.
+F05-05: integrar la creación de sesiones con el inicio de sesión. Solicitar y revisar el código vigente de app/routers/auth.py, app/services/auth_service.py, app/services/auth_session_service.py, app/schemas/auth.py y app/core/jwt.py; conservar el flujo restringido de cambio obligatorio de contraseña, definir commit/rollback y comprobar que la versión autenticada no se sobrescriba antes de crear la sesión. La asociación del access token mediante sid corresponde a F05-06.
 No reconstruir funcionalidades existentes ni eliminar token_version.
 KI-001 sigue abierto; verificar la conexión antes de ejecutar pruebas.
 

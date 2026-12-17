@@ -113,6 +113,7 @@ continúe funcionando correctamente.
 | SL-028 | 2026-12-10 | Reanudación y línea base de pruebas |
 | SL-029 | 2026-12-11 | Esquemas Pydantic de autenticación |
 | SL-030 | 2026-12-15 | Generación y hashing de refresh tokens |
+| SL-031 | 2026-12-16 | Creación segura de sesiones y persistencia de hashes |
 
 ## 5. SL-001 - Planeación inicial de SendBox
 
@@ -1787,7 +1788,7 @@ Contexto:
 
 ### Estado actual
 
-La línea base vigente está registrada en SL-030 y TESTING.md.
+La línea base vigente está registrada en SL-031 y TESTING.md.
 Los resultados históricos no deben sumarse como cobertura de pruebas.
 
 ### SL-028 - Reanudación y línea base de pruebas
@@ -1863,6 +1864,32 @@ No hubo ejecución independiente por el asistente. La muestra de 1.000 tokens y 
 Archivos afectados: app/core/security.py y test_refresh_token_security.py (relativos a backend). La documentación de SL-029 fue versionada y sincronizada según confirmación del desarrollador.
 Pendiente: versionar y sincronizar CURRENT_STATE.md, TESTING.md, SESSION_LOG.md y ROADMAP.md.
 Próxima actividad: F05-04: almacenamiento de hashes y creación de sesiones. Solicitar y revisar el código vigente del servicio de autenticación, modelos de sesión y refresh token y decisiones aplicables; definir responsabilidades y transacciones antes de implementar. La integración con login corresponde a F05-05.
+
+### SL-031 - Creación segura de sesiones y persistencia de hashes
+
+Fecha de consolidación: 2026-12-16.
+Rama: feature/backend-fastapi.
+Base de pruebas: sendbox_test.
+
+- F05-04: servicio independiente app/services/auth_session_service.py implementado; create_auth_session(db, user) retorna (AuthSession, refresh_token original).
+- Recupera el usuario bajo bloqueo FOR UPDATE y populate_existing=True; verifica existencia, estado activo, token_version original y ausencia de cambio obligatorio de contraseña.
+- Crea una sesión con duración absoluta de siete días, fechas UTC y revoked_at nulo; almacena únicamente el hash SHA-256 del token, asociado a la sesión y con used_at nulo.
+- Ejecuta dos flush dentro de una misma transacción; commit y rollback corresponden al invocador. Sin cambios de esquema ni dependencias nuevas.
+- test_auth_session_service.py: sintaxis e importación del servicio confirmadas, ocho bloques satisfactorios, código de salida 0, rollback externo y cuatro tablas afectadas vacías.
+- Regresión: 17 scripts satisfactorios de 17, 0 fallidos; 12 tablas operativas vacías y conteos iniciales 3 roles, 19 permisos y 34 asociaciones conservados.
+- Commit y publicación del código confirmados por el desarrollador; hash no consignado.
+
+Resultados basados en confirmaciones del desarrollador, no en ejecución independiente del asistente. Pendientes: integración con login, sid, renovación, rotación y revocación individual; prueba de usuario inexistente y concurrencia real. KI-001 permanece abierto; el nuevo script comprueba current_database() antes de modificar datos.
+
+Decisiones aprobadas: separar la gestión de sesiones de auth_service.py, reutilizar modelos y funciones criptográficas existentes, retornar una tupla y dejar la transacción a cargo del invocador. Se mantienen las reglas de negocio y no se modifica el login en F05-04.
+
+Observaciones de revisión: posible codificación incorrecta de caracteres en la salida de PowerShell (sin confirmar en el archivo); importación bajo TYPE_CHECKING de UserProfile desde models.user_profile en user.py, no corregida en esta etapa. No bloquearon la implementación.
+
+Archivos de código afectados: backend/app/services/auth_session_service.py y backend/test_auth_session_service.py. La documentación de SL-030 fue versionada y sincronizada según confirmación del desarrollador.
+
+Documentación afectada: CURRENT_STATE.md, TESTING.md, SESSION_LOG.md, ROADMAP.md, KNOWN_ISSUES.md, ARCHITECTURE.md y DECISIONS.md. Pendiente revisión, versionamiento y sincronización de esta actualización.
+
+Próxima actividad: F05-05: integrar la creación de sesiones con el inicio de sesión. Solicitar y revisar el código vigente de app/routers/auth.py, app/services/auth_service.py, app/services/auth_session_service.py, app/schemas/auth.py y app/core/jwt.py; conservar el flujo restringido de cambio obligatorio de contraseña, definir commit/rollback y comprobar que la versión autenticada no se sobrescriba antes de crear la sesión. La asociación del access token mediante sid corresponde a F05-06.
 
 ## 33. Plantilla para futuras sesiones
 

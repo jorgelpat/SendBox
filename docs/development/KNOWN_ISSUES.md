@@ -186,6 +186,8 @@ Antes de ejecutar pruebas:
 
 Mitigación confirmada el 2026-12-10: base permanente sendbox_test, verificación efectiva de base y usuario, y comprobación previa del nombre de base en el bloque PowerShell de regresión. No existe aún una protección centralizada en los scripts.
 
+Actualización del 2026-12-16 (SL-031): test_auth_session_service.py incorpora una comprobación local de current_database() antes de crear datos. La ejecución autorizada en sendbox_test fue satisfactoria; no se ejecutó el caso de conexión incorrecta. La mitigación no se ha extendido a los otros scripts y KI-001 sigue ABIERTO.
+
 ### Solución propuesta
 
 Incorporar una validación automática
