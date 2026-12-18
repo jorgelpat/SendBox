@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, status, Response
 from sqlalchemy.orm import Session
 
 from app.dependencies import (
@@ -18,6 +18,11 @@ from app.services.auth_service import (
     UsuarioInactivoError,
     PasswordReutilizadaError
 )
+from app.services.auth_session_service import (
+    create_auth_session,
+    SesionUsuarioInvalidaError,
+    CambioPasswordObligatorioError,
+)
 
 
 router = APIRouter(
@@ -27,29 +32,74 @@ router = APIRouter(
 
 
 @router.post("/login", response_model=LoginResponse)
-def login(data:LoginRequest, db:Session=Depends(get_db)):
+def login(
+    data: LoginRequest,
+    response: Response,
+    db: Session = Depends(get_db)
+):
+
     try:
+        # Autenticar y bloquear el usuario
         user = authenticate_user(
             db,
             data.numero_documento,
             data.password
         )
-    except (CredencialesInvalidasError, UsuarioInactivoError):
+
+        # El login restringido no genera refresh token
+        refresh_token = None
+
+        # Crear sesión únicamente cuando el usuario
+        # no tenga pendiente el cambio obligatorio
+        if not user.must_change_password:
+
+            _, refresh_token = create_auth_session(
+                db,
+                user
+            )
+
+        # Genera el access token
+        access_token = create_access_token(
+            user_id=user.id,
+            token_version=user.token_version
+        )
+
+        # Construir la respuesta antes del commit
+        resultado = LoginResponse(
+            access_token=access_token,
+            refresh_token=refresh_token,
+            must_change_password=user.must_change_password
+        )
+
+        # Confirmar la sesión y liberar el bloqueo
+        db.commit()
+
+    except (
+        CredencialesInvalidasError,
+        UsuarioInactivoError,
+        SesionUsuarioInvalidaError,
+        CambioPasswordObligatorioError
+    ):
+        db.rollback()
+
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Credenciales incorrectas",
-            headers={"WWW-Authenticate": "Bearer"},
-        )
+            headers={"WWW-Authenticate": "Bearer"}
+        ) from None
 
-    access_token = create_access_token(
-        user_id=user.id,
-        token_version=user.token_version
-    )
+    except Exception:
+        db.rollback()
 
-    return LoginResponse(
-        access_token=access_token,
-        must_change_password=user.must_change_password
-    )
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Error interno de autenticación"
+        ) from None
+
+    # Evitar el almacenamiento de las credenciales en caché
+    response.headers["Cache-Control"] = "no-store"
+
+    return resultado
 
 
 @router.get("/me", response_model=UserDetailResponse)

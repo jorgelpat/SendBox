@@ -30,12 +30,15 @@ def authenticate_user(
         )
     )
 
-    user = db.scalar(consulta)
+    user = db.scalar(consulta.execution_options(populate_existing=True))
 
     if user is None:
         raise CredencialesInvalidasError(
             "Credenciales incorrectas."
         )
+
+    user_id = user.id
+    version_autenticada = user.token_version
 
     if not verify_password(
         password,
@@ -50,7 +53,33 @@ def authenticate_user(
             "El usuario está desactivado."
         )
 
-    return user
+    # Recuperar el usuario bajo bloqueo
+    usuario_bloqueado = db.scalar(
+        select(User)
+        .where(User.id == user_id)
+        .with_for_update(of=User)
+        .execution_options(populate_existing=True)
+    )
+
+    # Verificar que el usuario todavía exista
+    if usuario_bloqueado is None:
+        raise CredencialesInvalidasError(
+            "Credenciales incorrectas"
+        )
+
+    # Verificar que permanezca activo
+    if not usuario_bloqueado.active:
+        raise UsuarioInactivoError(
+            "Usuario inactivo"
+        )
+
+    # Verificar que la versión autenticada no haya cambiado
+    if usuario_bloqueado.token_version != version_autenticada:
+        raise CredencialesInvalidasError(
+            "Credenciales incorrectas"
+        )
+
+    return usuario_bloqueado
 
 class PasswordReutilizadaError(Exception):
     pass

@@ -2,10 +2,11 @@ from datetime import datetime, timedelta, timezone
 
 import jwt
 from fastapi.testclient import TestClient
-from sqlalchemy import select
+from sqlalchemy import select, text
+from sqlalchemy.orm import Session
 
 from app.main import app
-from app.database import SessionLocal
+from app.database import engine
 from app.dependencies import get_db
 from app.models import Role
 from app.schemas.user import UserCreate
@@ -15,7 +16,15 @@ from app.core.jwt import SECRET_KEY, ALGORITHM, create_access_token
 
 def probar_rutas_protegidas():
 
-    with SessionLocal() as db:
+    with engine.connect() as connection:
+
+        transaction = connection.begin()
+
+        db = Session(
+            bind=connection,
+            join_transaction_mode="create_savepoint",
+            expire_on_commit=False,
+        )
 
         def override_get_db():
             yield db
@@ -23,6 +32,19 @@ def probar_rutas_protegidas():
         app.dependency_overrides[get_db] = override_get_db
 
         try:
+
+            # Verificar la base de datos de pruebas
+            database = db.scalar(
+                text("SELECT current_database()")
+            )
+
+            if database != "sendbox_test":
+                raise RuntimeError(
+                    "Prueba cancelada: base de datos incorrecta"
+                )
+
+            print(f"Base de datos verificada: {database}")
+
             # Obtener un rol existente
             role = db.scalar(select(Role).limit(1))
 
@@ -40,6 +62,9 @@ def probar_rutas_protegidas():
             })
 
             user, temporary_password = create_user(db, datos)
+
+            # Confirmar los datos dentro del savepoint
+            db.commit()
 
             with TestClient(app) as client:
 
@@ -123,6 +148,7 @@ def probar_rutas_protegidas():
                 # usuario desactivado
                 user.active = False
                 db.flush()
+                db.commit()
 
                 response = client.get(
                     "/auth/me",
@@ -134,6 +160,7 @@ def probar_rutas_protegidas():
 
                 user.active = True
                 db.flush()
+                db.commit()
 
 
                 # usuario inexistente
@@ -177,8 +204,13 @@ def probar_rutas_protegidas():
             )
 
         finally:
+            # Restaurar la dependencia original
             app.dependency_overrides.pop(get_db, None)
-            db.rollback()
+
+            # Cerrar la sesión y revertir la transacción externa
+            db.close()
+            transaction.rollback()
+
             print("ROLLBACK ejecutado.")
 
 
